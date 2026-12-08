@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Create account' if register else 'Log in' }} — FITMATRIX AI{% endblock %}
+{% block content %}
+<div class="auth-shell">
+  <a class="brand dark-brand" href="{{ url_for('main.landing') }}">
+    <span class="brand-mark">F</span>
+    <span>FITMATRIX <b>AI</b><small>INTELLIGENT WELLNESS</small></span>
+  </a>
+  <div class="auth-card">
+    <div class="eyebrow">{{ 'START WITH YOURSELF' if register else 'WELCOME BACK' }}</div>
+    <h1>{{ 'Create your account' if register else 'Good to see you.' }}</h1>
+    <p>{{ 'A few details help shape your personal workspace.' if register else 'Log in to continue your routine.' }}</p>
+    <form method="post" class="form-stack" id="authForm">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if register %}
+        <label>Your name<input name="name" required maxlength="100" autocomplete="name" placeholder="Alex Morgan"></label>
+      {% endif %}
+      <label>Email address<input name="email" id="loginEmail" type="email" required autocomplete="email" placeholder="you@example.com"></label>
+      {% if register %}
+        <label>Age<input name="age" type="number" min="13" max="110" required placeholder="18"><span class="field-help">Age-aware safeguards help keep suggestions appropriate.</span></label>
+      {% endif %}
+      <label>Password<input name="password" id="loginPassword" type="password" required minlength="10" autocomplete="{{ 'new-password' if register else 'current-password' }}" placeholder="{{ 'At least 10 characters' if register else 'Your password' }}"></label>
+      <button class="btn btn-green btn-large full">{{ 'Create account' if register else 'Log in' }} <span>↗</span></button>
+    </form>
+
+    {% if not register %}
+    <div style="margin-top:18px;padding-top:14px;border-top:1px solid #e4ebe6">
+      <div class="eyebrow" style="margin-bottom:8px">SYNTHETIC DEMO PROFILES</div>
+      <p class="field-help" style="margin:0 0 10px">Click a synthetic profile to pre-fill credentials (password: <code>DemoPassword123!</code>), then click Log in:</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+        <button type="button" class="btn btn-outline btn-small demo-fill" data-email="demo.strength@fitmatrix.local">Aarav (Strength · Veg)</button>
+        <button type="button" class="btn btn-outline btn-small demo-fill" data-email="demo.cardio@fitmatrix.local">Maya (Endurance · High Load)</button>
+        <button type="button" class="btn btn-outline btn-small demo-fill" data-email="demo.mobility@fitmatrix.local">Kabir (Mobility · Vegan)</button>
+        <button type="button" class="btn btn-outline btn-small demo-fill" data-email="demo.teen@fitmatrix.local">Riya (Under-18 Safeguard)</button>
+      </div>
+    </div>
+    <script>
+      document.querySelectorAll('.demo-fill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById('loginEmail').value = btn.dataset.email;
+          document.getElementById('loginPassword').value = 'DemoPassword123!';
+        });
+      });
+    </script>
+    {% endif %}
+
+    <div class="auth-switch">{{ 'Already have an account?' if register else 'New to FITMATRIX?' }} <a href="{{ url_for('main.login' if register else 'main.register') }}">{{ 'Log in' if register else 'Create an account' }}</a></div>
+    <div class="privacy-note">⌑ &nbsp; Account and activity records are stored in this app's local database.</div>
+  </div>
+  <a class="back-link" href="{{ url_for('main.landing') }}">← Back to home</a>
+</div>
+{% endblock %}

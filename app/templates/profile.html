@@ -1,0 +1,126 @@
+{% extends 'base.html' %}
+{% block title %}My Profile — FITMATRIX AI{% endblock %}
+{% block crumb %}My Profile{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">YOUR PREFERENCES &amp; CONSTRAINTS</div>
+    <h1>My profile</h1>
+    <p>Preferences directly drive Set Theory filtering, ML recommendations, and deterministic validation.</p>
+  </div>
+</div>
+
+<form method="post" class="panel form-panel">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="form-grid">
+    <label>Name<input name="name" value="{{ current_user.name }}" required></label>
+    <label>Age<input type="number" name="age" min="13" max="110" value="{{ current_user.age or '' }}"></label>
+    {% if current_user.age and current_user.age >= 18 %}
+      <label>Height (cm)<input type="number" step="0.1" min="60" max="250" name="height_cm" value="{{ current_user.height_cm or '' }}"></label>
+      <label>Weight (kg)<input type="number" step="0.1" min="20" max="350" name="weight_kg" value="{{ current_user.weight_kg or '' }}"></label>
+    {% endif %}
+    <label>Experience
+      <select name="experience">
+        {% for x in ['beginner','intermediate','advanced'] %}
+          <option {{ 'selected' if current_user.experience == x }}>{{ x }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Goal
+      <select name="goal">
+        {% for x in ['general fitness','strength','cardio','endurance','mobility','flexibility'] %}
+          <option {{ 'selected' if current_user.goal == x }}>{{ x }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Workout style
+      <select name="workout_style">
+        {% for val, lbl in [('strength','Strength (home or bodyweight)'),('gym','Gym (machines, cables & weights)'),('yoga','Yoga (poses & breathwork)')] %}
+          <option value="{{ val }}" {{ 'selected' if (current_user.workout_style or 'strength') == val }}>{{ lbl }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Weight unit
+      <select name="weight_unit">
+        <option value="kg" {{ 'selected' if (current_user.weight_unit or 'kg') == 'kg' }}>Kilograms (kg)</option>
+        <option value="lb" {{ 'selected' if (current_user.weight_unit or 'kg') == 'lb' }}>Pounds (lb)</option>
+      </select>
+    </label>
+    <label>Workout frequency (days/week)
+      <input type="number" name="workout_frequency" min="1" max="7" value="{{ current_user.workout_frequency or 3 }}">
+    </label>
+    <label>Session time limit (minutes)
+      <input type="number" name="workout_minutes" min="5" max="180" value="{{ current_user.workout_minutes or 30 }}">
+    </label>
+    <label>Activity level
+      <select name="activity_level">
+        {% for x in ['light','moderate','high'] %}
+          <option {{ 'selected' if current_user.activity_level == x }}>{{ x }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Food preference
+      <select name="food_preference">
+        {% for x in ['any','vegetarian','vegan'] %}
+          <option {{ 'selected' if current_user.food_preference == x }}>{{ x }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Available equipment <small>Comma separated (e.g. bodyweight, mat, dumbbell, band)</small>
+      <input name="equipment" value="{{ current_user.equipment }}" placeholder="bodyweight, mat">
+    </label>
+    <label>Preferred categories <small>Comma separated (Cardio, Strength, Mobility, Bodyweight)</small>
+      <input name="preferred_categories" value="{{ current_user.preferred_categories or '' }}" placeholder="Strength, Mobility">
+    </label>
+    <label class="span-2">Avoid exercises <small>Excluded via Set Theory difference (comma separated names)</small>
+      <input name="avoid_exercises" value="{{ current_user.avoid_exercises or '' }}" placeholder="e.g. Barbell deadlift, Push-ups">
+    </label>
+    <label>Allergies <small>Comma separated</small>
+      <input name="allergies" value="{{ current_user.allergies }}" placeholder="milk, peanuts">
+    </label>
+    <label>Dietary restrictions
+      <input name="restrictions" value="{{ current_user.restrictions }}">
+    </label>
+    <div class="span-2">
+      <input type="hidden" name="limitations_submitted" value="1">
+      <label style="margin-bottom:6px">Physical limitations / sore areas <small>Excluded via Propositional Logic safety rules (R1–R5)</small></label>
+      <div style="display:flex;gap:16px;flex-wrap:wrap;padding:6px 0">
+        {% for val, lbl in [('knee','Sore knees'),('lower_back','Lower back'),('shoulder','Sore shoulders'),('wrist','Sore wrists')] %}
+          <label class="checkbox-row" style="margin:0;gap:6px">
+            <input type="checkbox" name="limitations" value="{{ val }}" {{ 'checked' if val in active_lims }}>
+            <span>{{ lbl }}</span>
+          </label>
+        {% endfor %}
+      </div>
+    </div>
+    <label class="span-2 checkbox-row">
+      <input type="checkbox" name="rest_day_required" value="1" {{ 'checked' if current_user.rest_day_required }}>
+      <span>Active rest-day constraint (logic validator blocks non-mobility sessions while checked)</span>
+    </label>
+  </div>
+
+  {% if current_user.age and current_user.age < 18 %}
+    <div class="inline-note">Body-measurement tracking and calorie estimates are turned off for accounts under 18. Your activity suggestions stay focused on comfort, movement preferences, and recovery.</div>
+  {% else %}
+    <div class="inline-note">Height and weight are optional profile entries. FITMATRIX records changes without targets or ideal ranges; it does not provide medical advice or promise outcomes.</div>
+  {% endif %}
+  <button class="btn btn-green">Save profile ↗</button>
+</form>
+
+{% if current_user.age and current_user.age >= 18 %}
+<section class="panel section-gap">
+  <div class="panel-heading"><div><small>PRIVATE PROFILE ENTRIES</small><h3>Height and weight history</h3></div></div>
+  {% for item in measurements %}
+    <div class="list-row">
+      <span class="row-icon">◷</span>
+      <span>
+        <b>{{ item.recorded_at.strftime('%b %d, %Y · %I:%M %p') }}</b>
+        <small>{% if item.height_cm %}Height {{ item.height_cm }} cm{% endif %}{% if item.height_cm and item.weight_kg %} · {% endif %}{% if item.weight_kg %}Weight {{ item.weight_kg }} kg{% endif %}</small>
+      </span>
+    </div>
+  {% else %}
+    <div class="empty-inline"><b>No profile changes recorded</b><p>When you update height or weight, a dated entry appears here.</p></div>
+  {% endfor %}
+</section>
+{% endif %}
+{% endblock %}

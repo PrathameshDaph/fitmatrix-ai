@@ -1,0 +1,356 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard — FITMATRIX AI{% endblock %}
+{% block crumb %}Overview{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">{{ today.strftime('%A, %B %d')|upper }}</div>
+    <h1>Good day, {{ current_user.name.split(' ')[0] }} <span class="wave">✳</span></h1>
+    <p>Real-time snapshot from your logged workouts, nutrition diary, training load, and math engine.</p>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <a class="btn btn-green" href="{{ url_for('main.workouts') }}">Plan &amp; run workout ↗</a>
+    <a class="btn btn-outline" href="{{ url_for('main.recovery') }}">Training load ∿</a>
+  </div>
+</div>
+
+<div class="metric-grid">
+  <article class="metric-card">
+    <span class="metric-icon">↗</span>
+    <small>TOTAL WORKOUTS</small>
+    <b>{{ total_workouts }}</b>
+    <span>{{ workouts|length }} logged today · {{ monthly_workouts }} in 30d</span>
+  </article>
+  <article class="metric-card">
+    <span class="metric-icon">◷</span>
+    <small>WEEKLY DURATION</small>
+    <b>{{ weekly_minutes }} <small>min</small></b>
+    <span>{{ workouts|sum(attribute='duration_min') }} min today</span>
+  </article>
+  <article class="metric-card">
+    <span class="metric-icon">✓</span>
+    <small>PLAN COMPLETION RATE</small>
+    <b>{% if completion_rate is not none %}{{ completion_rate }}<small>%</small>{% else %}—{% endif %}</b>
+    <span>{% if completion_rate is not none %}Across saved workout plans{% else %}Create &amp; start a workout plan{% endif %}</span>
+  </article>
+  <article class="metric-card">
+    <span class="metric-icon">⌁</span>
+    <small>{% if show_weight_chart %}EST. CALORIES (7D) / STEPS{% else %}TODAY'S STEPS{% endif %}</small>
+    {% if show_weight_chart %}
+      <b>{{ weekly_kcal }} <small>kcal*</small></b>
+      <span>{% if today_steps %}{{ today_steps }} steps today{% else %}No steps logged today{% endif %}</span>
+    {% else %}
+      <b>{{ today_steps if today_steps else '—' }}</b>
+      <span>Activity-focused mode (under 18)</span>
+    {% endif %}
+  </article>
+</div>
+
+<div class="content-grid">
+  <article class="panel chart-panel">
+    <div class="panel-heading">
+      <div><small>YOUR ACTIVITY</small><h3>Weekly workout rhythm</h3></div>
+      <span class="panel-period">Last 7 days</span>
+    </div>
+    {% if has_weekly_activity %}
+      <canvas id="weeklyChart" height="165"></canvas>
+    {% else %}
+      <div class="empty-chart">
+        <span>↗</span>
+        <b>No workouts logged this week</b>
+        <p>Start a guided session or log a completed workout to populate your 7-day chart.</p>
+        <a href="{{ url_for('main.workouts') }}">Open workouts ↗</a>
+      </div>
+    {% endif %}
+    <p class="fine-print">Bars reflect only logged sessions in your account. Empty days stay zero.</p>
+  </article>
+
+  <article class="panel">
+    <div class="panel-heading">
+      <div><small>AI &amp; MATH RECOMMENDATION</small><h3>Suggested focus: {{ suggestion.category }}</h3></div>
+      <span class="status-pill {{ 'pass' if suggestion.validation.is_valid else 'fail' }}">
+        {{ 'VALIDATED' if suggestion.validation.is_valid else 'REJECTED' }}
+      </span>
+    </div>
+    <p class="muted">{{ suggestion.explanation }}</p>
+    {% if suggestion.calorie_summary.is_adult and suggestion.calorie_summary.daily_reference %}
+      <div class="safe-note" style="margin-top:8px;margin-bottom:10px">
+        <b>Suggested Daily Calories*:</b> ~{{ suggestion.calorie_summary.daily_reference.suggested_kcal_midpoint }} kcal
+        ({{ suggestion.calorie_summary.daily_reference.suggested_kcal_range[0] }}–{{ suggestion.calorie_summary.daily_reference.suggested_kcal_range[1] }})
+        {% if suggestion.calorie_summary.suggested_workout_kcal is not none %} · <b>Workout Burn*:</b> ~{{ suggestion.calorie_summary.suggested_workout_kcal }} kcal{% endif %}
+      </div>
+    {% endif %}
+    {% if suggestion.recommendations %}
+      <div class="table-list">
+        {% for item in suggestion.recommendations[:3] %}
+          <div class="list-row">
+            <span class="row-icon">✳</span>
+            <span><b>{{ item.exercise_name }}</b><small>{{ item.sets }}×{{ item.reps }} · {{ item.duration_min }} min · {{ item.equipment }}{% if item.estimated_kcal is not none %} · ~{{ item.estimated_kcal }} kcal*{% endif %}</small></span>
+            <strong>{{ item.muscle_group }}</strong>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-inline"><p>Update equipment or time preferences to see eligible suggestions.</p></div>
+    {% endif %}
+    {% if suggestion.food_recommendations %}
+      <p class="muted" style="margin-top:10px"><b>Food picks ({{ suggestion.food_set_summary.food_preference }}):</b>
+        {% for f in suggestion.food_recommendations[:3] %}{{ f.name }} ({{ f.suggested_meal }}){% if not loop.last %}, {% endif %}{% endfor %}
+      </p>
+    {% endif %}
+    <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+      <a class="btn btn-green btn-small" href="{{ url_for('main.assistant') }}">View all {{ suggestion.all_eligible_recommendations|length }} workouts &amp; {{ suggestion.all_eligible_foods|length }} foods ↗</a>
+      <form method="post" action="{{ url_for('main.roadmap') }}" style="display:inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="title" value="My {{ current_user.goal }} roadmap">
+        <button class="btn btn-outline btn-small">Create roadmap</button>
+      </form>
+    </div>
+  </article>
+</div>
+
+<div class="content-grid">
+  <article class="panel chart-panel">
+    <div class="panel-heading">
+      <div><small>TRAINING LOAD &amp; RECOVERY</small><h3>Acute vs chronic load (ACWR)</h3></div>
+      <a class="text-link" href="{{ url_for('main.recovery') }}">Full analysis ↗</a>
+    </div>
+    <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:10px;font-size:12px">
+      <div><small class="muted">7D ACUTE AVG</small><br><b>{{ training_load.acute_avg_7d }}</b></div>
+      <div><small class="muted">28D CHRONIC AVG</small><br><b>{{ training_load.chronic_avg_28d }}</b></div>
+      <div><small class="muted">ACWR</small><br><b>{{ training_load.acwr if training_load.acwr is not none else '—' }}</b></div>
+      <div><span class="status-pill {{ training_load.band_tone }}">{{ training_load.band_status }}</span></div>
+    </div>
+    {% if training_load.active_days_28d > 0 %}
+      <canvas id="recoveryChart" height="145"></canvas>
+    {% else %}
+      <div class="empty-chart">
+        <span>∿</span>
+        <b>No training load history yet</b>
+        <p>Log workouts with RPE (1–10) to compute rolling 7-day acute and 28-day chronic loads.</p>
+      </div>
+    {% endif %}
+    <p class="fine-print">{{ training_load.disclaimer }}</p>
+  </article>
+
+  <article class="panel chart-panel">
+    <div class="panel-heading">
+      <div><small>TODAY'S NUTRITION</small><h3>Macro &amp; meal summary</h3></div>
+      <a class="text-link" href="{{ url_for('main.nutrition') }}">Open food diary ↗</a>
+    </div>
+    {% if meals %}
+      <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:10px;font-size:12px">
+        <div><small class="muted">ENERGY*</small><br><b>{{ nutrition_summary.energy_kcal }} kcal</b></div>
+        <div><small class="muted">PROTEIN</small><br><b>{{ nutrition_summary.protein_g }} g</b></div>
+        <div><small class="muted">CARBS</small><br><b>{{ nutrition_summary.carbs_g }} g</b></div>
+        <div><small class="muted">FAT</small><br><b>{{ nutrition_summary.fat_g }} g</b></div>
+      </div>
+      <div class="pie-wrap" style="max-width:240px;margin:auto"><canvas id="dietChart"></canvas></div>
+      <p class="fine-print">*Approximate reference values from logged servings; not exact measurements.</p>
+    {% else %}
+      <div class="empty-chart">
+        <span>◌</span>
+        <b>No meals logged today</b>
+        <p>Add meals in your food diary to compute today's approximate macro totals.</p>
+        <a href="{{ url_for('main.nutrition') }}">Log a meal ↗</a>
+      </div>
+    {% endif %}
+  </article>
+</div>
+
+<div class="content-grid">
+  <article class="panel chart-panel">
+    <div class="panel-heading">
+      <div><small>WEEKLY &amp; MONTHLY PROGRESS</small><h3>Exercise and activity growth</h3></div>
+      <span class="panel-period">{{ monthly_workouts }} sessions / {{ monthly_minutes }} min (30d)</span>
+    </div>
+    <canvas id="growthChart" height="140"></canvas>
+    <p class="fine-print">
+      Shows workout counts and active minutes from your logs.
+      {% if show_calorie_chart %}Estimated kcal uses MET values at workout time, not measurements.
+      {% else %}Calorie estimates are not shown for accounts under 18.{% endif %}
+    </p>
+  </article>
+
+  {% if show_weight_chart %}
+  <article class="panel chart-panel">
+    <div class="panel-heading">
+      <div><small>YOUR PROFILE HISTORY</small><h3>Weight entries</h3></div>
+      <a class="text-link" href="{{ url_for('main.profile') }}">Update profile ↗</a>
+    </div>
+    {% if has_weight_history %}
+      <canvas id="weightChart" height="160"></canvas>
+      <p class="fine-print">Only your own profile entries are shown. No target or ideal range is inferred.</p>
+    {% else %}
+      <div class="empty-chart"><span>◷</span><b>No weight history yet</b><p>Record a weight update in your profile to track entries over time.</p></div>
+    {% endif %}
+  </article>
+  {% else %}
+  <article class="panel chart-panel">
+    <div class="panel-heading"><div><small>PROFILE HISTORY</small><h3>Private by design</h3></div></div>
+    <div class="empty-chart">
+      <span>✓</span>
+      <b>Activity trends, without weight charts</b>
+      <p>For accounts under 18, this dashboard does not show weight trends or calorie estimates.</p>
+      <a href="{{ url_for('main.profile') }}">Review profile settings ↗</a>
+    </div>
+  </article>
+  {% endif %}
+</div>
+
+{% if weekly_data is defined and weekly_data.days %}
+<section class="panel" style="margin-bottom:16px">
+  <div class="panel-heading">
+    <div>
+      <small>WEEKLY DAILY FITNESS SCHEDULE · {{ weekly_data.style|upper }}</small>
+      <h3>{% if today_session %}Today's Workout ({{ today_session.weekday_name }}): {{ today_session.groups|join(', ')|title }}{% else %}This Week's {{ weekly_data.days_used }}-Day Routine{% endif %}</h3>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <span class="tag">{{ current_user.workout_minutes or 30 }} min/day · S(n)={{ overload_state.steps }}</span>
+      <a class="btn btn-green btn-small" href="{{ url_for('main.workouts') }}">Open weekly plan ↗</a>
+    </div>
+  </div>
+  <div class="weekly-days-grid">
+    {% for day in weekly_data.days %}
+      <div class="weekly-day-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <b>{{ day.weekday_name }}{% if day.weekday == today_wd %} · Today{% endif %}</b>
+          <span class="status-pill {{ 'pass' if day.all_done else 'planned' }}">{{ 'Done' if day.all_done else (day.total_min + 5) ~ ' min' }}</span>
+        </div>
+        <small class="muted" style="display:block;margin-bottom:6px">{{ day.groups|join(', ')|title }}</small>
+        {% for it in day['items'] %}
+          <div class="list-row" style="padding:5px 0">
+            <span><b>{{ it.name }}</b><small>{{ it.target_text }}</small></span>
+            <small class="muted">{{ '✓' if it.done else it.duration_min ~ 'm' }}</small>
+          </div>
+        {% endfor %}
+      </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<div class="content-grid lower-grid section-gap">
+  <article class="panel">
+    <div class="panel-heading">
+      <div><small>RECENT ACTIVITY</small><h3>Your latest sessions</h3></div>
+      <a class="text-link" href="{{ url_for('main.workouts') }}">View all ↗</a>
+    </div>
+    {% if recent %}
+      <div class="table-list">
+        {% for log in recent %}
+          <div class="list-row">
+            <span class="row-icon">↗</span>
+            <span><b>{{ log.exercise_name }}</b><small>{{ log.completed_at.strftime('%b %d · %I:%M %p') }} · RPE {{ log.rpe or 5 }} · Load {{ log.session_load or (log.duration_min * (log.rpe or 5)) }}</small></span>
+            <strong>{{ log.duration_min }} min</strong>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-inline"><span>✳</span><b>No activity logged yet</b><p>When you record a session, it will show up here.</p><a href="{{ url_for('main.workouts') }}">Explore workouts ↗</a></div>
+    {% endif %}
+  </article>
+
+  <article class="panel">
+    <div class="panel-heading">
+      <div><small>YOUR ROADMAP</small><h3>Steady milestones</h3></div>
+      <a class="text-link" href="{{ url_for('main.roadmap') }}">Open ↗</a>
+    </div>
+    {% if roads %}
+      {% for road in roads[:2] %}
+        <div class="road-summary">
+          <b>{{ road.title }}</b><span>{{ road.completion }}%</span>
+          <div class="progress-track"><i style="width:{{ road.completion }}%"></i></div>
+        </div>
+      {% endfor %}
+    {% else %}
+      <div class="empty-inline"><span>⌖</span><b>Your path, your pace</b><p>Create a profile-based roadmap you can adjust.</p><a href="{{ url_for('main.roadmap') }}">Build a roadmap ↗</a></div>
+    {% endif %}
+  </article>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const week = {{ week|tojson }};
+const tlTrend = {{ training_load.trend|tojson }};
+const commonGrid = { color: 'rgba(128,150,138,0.16)' };
+
+if (document.getElementById('weeklyChart')) {
+  new Chart(document.getElementById('weeklyChart'), {
+    type: 'bar',
+    data: {
+      labels: week.map(x => x.label),
+      datasets: [{ label: 'Workouts', data: week.map(x => x.value), backgroundColor: '#17664e', borderRadius: 6, maxBarThickness: 30 }]
+    },
+    options: { responsive: true, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { beginAtZero: true, grid: commonGrid, ticks: { stepSize: 1 } } } }
+  });
+}
+
+if (document.getElementById('recoveryChart')) {
+  new Chart(document.getElementById('recoveryChart'), {
+    data: {
+      labels: tlTrend.map(x => x.label),
+      datasets: [
+        { type: 'bar', label: 'Daily Load (min×RPE)', data: tlTrend.map(x => x.load), backgroundColor: 'rgba(23,102,78,0.35)', borderRadius: 4, yAxisID: 'y' },
+        { type: 'line', label: 'ACWR', data: tlTrend.map(x => x.acwr), borderColor: '#c9a64d', backgroundColor: '#c9a64d', tension: 0.3, spanGaps: true, yAxisID: 'y1' }
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { position: 'bottom', labels: { boxWidth: 8, font: { size: 10 } } } },
+      scales: {
+        x: { grid: { display: false }, ticks: { maxTicksLimit: 7 } },
+        y: { beginAtZero: true, position: 'left', grid: commonGrid, title: { display: true, text: 'Load' } },
+        y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'ACWR' } }
+      }
+    }
+  });
+}
+
+{% if meals %}
+new Chart(document.getElementById('dietChart'), {
+  type: 'doughnut',
+  data: {
+    labels: {{ diet_labels|tojson }},
+    datasets: [{ data: {{ diet_values|tojson }}, backgroundColor: ['#17664e', '#c9a64d', '#84a995', '#5d84a6'], borderWidth: 0 }]
+  },
+  options: { cutout: '62%', plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, padding: 12, font: { size: 10 } } } } }
+});
+{% endif %}
+
+{% if has_weight_history %}
+const weights = {{ measurements|selectattr('weight_kg')|map(attribute='weight_kg')|list|tojson }};
+const weightLabels = [{% for m in measurements if m.weight_kg is not none %}{{ m.recorded_at.strftime('%b %d')|tojson }}{% if not loop.last %},{% endif %}{% endfor %}];
+new Chart(document.getElementById('weightChart'), {
+  type: 'line',
+  data: {
+    labels: weightLabels,
+    datasets: [{ label: 'Profile entry (kg)', data: weights, borderColor: '#c9a64d', backgroundColor: 'rgba(201,166,77,0.2)', fill: true, tension: 0.3 }]
+  },
+  options: { responsive: true, scales: { x: { grid: { display: false } }, y: { beginAtZero: false, grid: commonGrid, title: { display: true, text: 'kg' } } } }
+});
+{% endif %}
+
+const growthSets = [
+  { type: 'bar', label: 'Workouts', data: week.map(x => x.value), backgroundColor: '#17664e', borderRadius: 5, yAxisID: 'y' },
+  { type: 'line', label: 'Active minutes', data: week.map(x => x.minutes), borderColor: '#c9a64d', backgroundColor: '#c9a64d', tension: 0.35, yAxisID: 'y1' }
+];
+{% if show_calorie_chart %}
+growthSets.push({ type: 'line', label: 'Estimated kcal', data: week.map(x => x.kcal), borderColor: '#6c86aa', backgroundColor: '#6c86aa', tension: 0.3, yAxisID: 'y2' });
+{% endif %}
+new Chart(document.getElementById('growthChart'), {
+  data: { labels: week.map(x => x.label), datasets: growthSets },
+  options: {
+    responsive: true,
+    plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 7, font: { size: 10 } } } },
+    scales: {
+      x: { grid: { display: false } },
+      y: { beginAtZero: true, position: 'left', grid: commonGrid, title: { display: true, text: 'Workouts' } },
+      y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'Minutes' } },
+      {% if show_calorie_chart %}y2: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'Estimated kcal' } },{% endif %}
+    }
+  }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,26 @@
+from app.extensions import db
+
+
+class Exercise(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(100), unique=True, nullable=False)
+    category = db.Column(db.String(40), nullable=False)
+    muscle_group = db.Column(db.String(60), nullable=False)
+    difficulty = db.Column(db.String(20), nullable=False)
+    equipment = db.Column(db.String(80), default="bodyweight")
+    goal_tags = db.Column(db.String(255), default="general fitness")
+    duration_min = db.Column(db.Integer, default=5)
+    phase = db.Column(db.String(30), default="main")
+    default_sets = db.Column(db.Integer, default=3)
+    default_reps = db.Column(db.String(40), default="10-12")
+    rest_seconds = db.Column(db.Integer, default=45)
+    met_value = db.Column(db.Float, default=4.0)
+    benefit = db.Column(db.Integer, default=5)
+    impact = db.Column(db.String(16), default="low")
+    safety_tags = db.Column(db.String(255), default="")
+    unit = db.Column(db.String(16), default="reps")
+    easier_ids = db.Column(db.String(255), default="")
+    style = db.Column(db.String(24), default="strength")
+    slug = db.Column(db.String(80), default="")
+    instructions = db.Column(db.Text, default="Move within a comfortable range and stop if you feel pain.")
+    safety_notes = db.Column(db.String(255), default="Use a clear space and choose a comfortable pace.")

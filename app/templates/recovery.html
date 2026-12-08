@@ -1,0 +1,127 @@
+{% extends 'base.html' %}
+{% block title %}Training Load & Recovery — FITMATRIX AI{% endblock %}
+{% block crumb %}Training Load &amp; Recovery{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">FITGUARD-INSPIRED WORKLOAD ANALYTICS</div>
+    <h1>Training Load &amp; Recovery</h1>
+    <p>Rolling 7-day acute load, 28-day chronic baseline, ACWR heuristic, and recovery trends from your workout logs.</p>
+  </div>
+  <span class="status-pill {{ load_data.band_tone }}">{{ load_data.band_status }}</span>
+</div>
+
+<div class="metric-grid">
+  <article class="metric-card">
+    <span class="metric-icon">∿</span>
+    <small>ACUTE LOAD (7D AVG)</small>
+    <b>{{ load_data.acute_avg_7d }}</b>
+    <span>7-day sum: {{ load_data.acute_total_7d }} AU ({{ load_data.active_days_7d }} active d)</span>
+  </article>
+  <article class="metric-card">
+    <span class="metric-icon">▥</span>
+    <small>CHRONIC LOAD (28D AVG)</small>
+    <b>{{ load_data.chronic_avg_28d }}</b>
+    <span>28-day sum: {{ load_data.chronic_total_28d }} AU ({{ load_data.active_days_28d }} active d)</span>
+  </article>
+  <article class="metric-card">
+    <span class="metric-icon">∑</span>
+    <small>ACWR (ACUTE ÷ CHRONIC)</small>
+    <b>{{ load_data.acwr if load_data.acwr is not none else '—' }}</b>
+    <span>Band: {{ load_data.thresholds.low }} – {{ load_data.thresholds.high }}</span>
+  </article>
+  <article class="metric-card">
+    <span class="metric-icon">✓</span>
+    <small>RECOVERY GUIDANCE</small>
+    <b class="metric-word">{{ 'Rest / Mobility' if load_data.rest_recommended else 'Normal Pace' }}</b>
+    <span>Streak: {{ load_data.consecutive_active_days }} consecutive day(s)</span>
+  </article>
+</div>
+
+<div class="warn-note">
+  <b>Important Methodological Disclaimer:</b> {{ load_data.disclaimer }}<br>
+  <b>Formula &amp; Averaging Convention:</b> {{ load_data.formula }} · {{ load_data.averaging_convention }}
+</div>
+
+<div class="content-grid section-gap">
+  <section class="panel chart-panel">
+    <div class="panel-heading">
+      <div><small>14-DAY RECOVERY TREND</small><h3>Daily session load &amp; rolling ACWR</h3></div>
+      <span class="panel-period">Duration × RPE</span>
+    </div>
+    {% if load_data.active_days_28d > 0 %}
+      <canvas id="acwrTrendChart" height="175"></canvas>
+    {% else %}
+      <div class="empty-chart">
+        <span>∿</span>
+        <b>No logged workout load yet</b>
+        <p>Log workouts with duration and RPE on the Workouts page to populate rolling acute and chronic metrics.</p>
+        <a href="{{ url_for('main.workouts') }}">Log a workout ↗</a>
+      </div>
+    {% endif %}
+    <p class="fine-print">{{ load_data.recommendation }}</p>
+  </section>
+
+  <aside class="panel">
+    <div class="panel-heading"><div><small>CONFIGURABLE MONITORING BANDS</small><h3>Illustrative ACWR thresholds</h3></div></div>
+    <p class="muted">Adjust your illustrative monitoring thresholds. These bounds are configurable heuristics for self-tracking, not clinical safety rules.</p>
+    <form method="post" class="form-stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Lower Illustrative Bound
+        <input type="number" step="0.05" min="0.2" max="2.5" name="acwr_low" value="{{ load_data.thresholds.low }}" required>
+      </label>
+      <label>Upper Illustrative Bound
+        <input type="number" step="0.05" min="0.5" max="3.0" name="acwr_high" value="{{ load_data.thresholds.high }}" required>
+      </label>
+      <button class="btn btn-green">Save illustrative thresholds ↗</button>
+    </form>
+
+    <div class="panel-heading" style="margin-top:20px"><div><small>RECENT DAILY LOAD</small><h3>Last 7 days</h3></div></div>
+    <table class="data-table">
+      <thead><tr><th>Day</th><th>Min</th><th>Avg RPE</th><th>Load</th><th>ACWR</th></tr></thead>
+      <tbody>
+        {% for row in load_data.trend[-7:] %}
+          <tr>
+            <td>{{ row.label }}</td>
+            <td>{{ row.minutes }}</td>
+            <td>{{ row.avg_rpe if row.avg_rpe else '—' }}</td>
+            <td>{{ row.load }}</td>
+            <td>{{ row.acwr if row.acwr is not none else '—' }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </aside>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const trend = {{ load_data.trend|tojson }};
+const lowBand = {{ load_data.thresholds.low }};
+const highBand = {{ load_data.thresholds.high }};
+const el = document.getElementById('acwrTrendChart');
+if (el) {
+  new Chart(el, {
+    data: {
+      labels: trend.map(x => x.label),
+      datasets: [
+        { type: 'bar', label: 'Session Load (AU)', data: trend.map(x => x.load), backgroundColor: 'rgba(23,102,78,0.45)', borderRadius: 4, yAxisID: 'y' },
+        { type: 'line', label: 'ACWR', data: trend.map(x => x.acwr), borderColor: '#c9a64d', backgroundColor: '#c9a64d', tension: 0.3, spanGaps: true, yAxisID: 'y1' },
+        { type: 'line', label: 'Upper Band (' + highBand + ')', data: trend.map(() => highBand), borderColor: '#c05c4c', borderDash: [5, 5], pointRadius: 0, yAxisID: 'y1' },
+        { type: 'line', label: 'Lower Band (' + lowBand + ')', data: trend.map(() => lowBand), borderColor: '#6c86aa', borderDash: [5, 5], pointRadius: 0, yAxisID: 'y1' }
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { position: 'bottom', labels: { boxWidth: 8, font: { size: 10 } } } },
+      scales: {
+        x: { grid: { display: false } },
+        y: { beginAtZero: true, position: 'left', title: { display: true, text: 'Load (min × RPE)' } },
+        y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'ACWR' } }
+      }
+    }
+  });
+}
+</script>
+{% endblock %}

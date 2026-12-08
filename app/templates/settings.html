@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+{% block title %}Settings — FITMATRIX AI{% endblock %}
+{% block crumb %}Settings{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">ACCOUNT &amp; PRIVACY</div>
+    <h1>Settings</h1>
+    <p>Manage your preferences and understand where your local records live.</p>
+  </div>
+</div>
+
+<div class="content-grid equal">
+  <section class="panel">
+    <div class="panel-heading"><div><small>YOUR ACCOUNT</small><h3>{{ current_user.email }}</h3></div></div>
+    <p class="muted">FITMATRIX stores your profile, workouts, meals, and roadmaps in the configured local SQLite database. Passwords are hashed. Requests that change account data use CSRF tokens.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
+      <a class="btn btn-green" href="{{ url_for('main.profile') }}">Edit profile preferences ↗</a>
+    </div>
+    <div class="inline-note">For a production deployment, set a long random SECRET_KEY, configure HTTPS, restrict database file access, and review retention and backup settings.</div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-heading"><div><small>DATA CONTROL</small><h3>Delete account</h3></div></div>
+    <p class="muted">Permanently removes your account, workout logs, weekly plans, meals, and measurement history from the local database.</p>
+    <form method="post" action="{{ url_for('main.delete_account') }}" class="form-stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Confirm password <input type="password" name="password" required placeholder="Enter your password"></label>
+      <label>Type DELETE to confirm <input name="confirm_delete" required placeholder="DELETE"></label>
+      <button class="btn btn-outline" style="border-color:var(--err-fg);color:var(--err-fg)">Delete my account</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

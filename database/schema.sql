@@ -1,0 +1,3 @@
+-- Canonical schema is maintained by SQLAlchemy models in app/models/.
+-- create_app() calls db.create_all() without deleting existing records.
+-- This file is a database entry point marker for coursework tooling.

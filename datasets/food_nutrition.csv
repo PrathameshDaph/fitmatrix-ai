@@ -1,0 +1,21 @@
+name,serving,energy_kcal,protein_g,carbs_g,fat_g,category,tags,allergens
+Roti,1 medium (40 g),120,3.5,22,2,Grains,vegetarian,
+Cooked rice,1 cup (158 g),205,4.3,45,0.4,Grains,vegan;vegetarian,
+Dal,1 cup (198 g),180,11,30,2,Legumes,vegan;vegetarian,
+Paneer,100 g,265,18,3.5,20,Dairy,vegetarian,milk
+Milk,1 cup (244 ml),122,8,12,5,Dairy,vegetarian,milk
+Curd,1 cup (245 g),149,8.5,11.4,8,Dairy,vegetarian,milk
+Egg,1 large,72,6.3,0.4,4.8,Protein,non-vegetarian,egg
+Apple,1 medium,95,0.5,25,0.3,Fruit,vegan;vegetarian,
+Banana,1 medium,105,1.3,27,0.4,Fruit,vegan;vegetarian,
+Spinach,1 cup cooked,41,5.3,6.8,0.5,Vegetable,vegan;vegetarian,
+Oats,1/2 cup dry (40 g),150,5,27,3,Grains,vegan;vegetarian,
+Almonds,28 g,164,6,6,14,Nuts,vegan;vegetarian,tree nuts
+Chicken breast,100 g cooked,165,31,0,3.6,Protein,non-vegetarian,
+Chickpeas,1 cup cooked,269,14.5,45,4.2,Legumes,vegan;vegetarian,
+Mixed vegetables,1 cup cooked,80,3,15,1,Vegetable,vegan;vegetarian,
+Tofu,100 g,76,8,1.9,4.8,Protein,vegan;vegetarian,soy
+Peanut butter,2 tbsp (32 g),188,8,6,16,Nuts,vegan;vegetarian,peanuts
+Greek yogurt,150 g,97,15,5.7,0.7,Dairy,vegetarian,milk
+Quinoa,1 cup cooked (185 g),222,8.1,39,3.6,Grains,vegan;vegetarian,
+Sweet potato,1 medium baked (114 g),103,2.3,24,0.2,Vegetable,vegan;vegetarian,

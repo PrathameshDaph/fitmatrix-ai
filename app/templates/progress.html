@@ -1,0 +1,154 @@
+{% extends 'base.html' %}
+{% block title %}Progress — FITMATRIX AI{% endblock %}
+{% block crumb %}Progress Analytics{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">YOUR DATA, YOUR CONTEXT</div>
+    <h1>Progress analytics</h1>
+    <p>30-day charts built exclusively from your logged workouts and activity records.</p>
+  </div>
+  <span class="tag">Last 30 days</span>
+</div>
+
+<div class="metric-grid">
+  <article class="metric-card"><span class="metric-icon">↗</span><small>SESSIONS LOGGED (30D)</small><b>{{ total }}</b><span>From your workout logs</span></article>
+  <article class="metric-card"><span class="metric-icon">◷</span><small>ACTIVE MINUTES (30D)</small><b>{{ total_minutes }}</b><span>Total logged workout minutes</span></article>
+  <article class="metric-card"><span class="metric-icon">⌁</span><small>LOGGED STEPS (30D)</small><b>{{ total_steps }}</b><span>From manual &amp; CSV entries</span></article>
+  <article class="metric-card"><span class="metric-icon">✓</span><small>PLAN COMPLETION</small><b>{% if completion_rate is not none %}{{ completion_rate }}%{% else %}—{% endif %}</b><span>ACWR: {{ load_data.acwr if load_data.acwr is not none else '—' }}</span></article>
+</div>
+
+<div class="content-grid">
+  <article class="panel chart-panel">
+    <div class="panel-heading"><div><small>SESSION FREQUENCY</small><h3>Daily workouts (30 days)</h3></div></div>
+    {% if total %}
+      <canvas id="workoutsChart" height="190"></canvas>
+    {% else %}
+      <div class="empty-chart"><span>▥</span><b>Your progress chart is ready</b><p>Log your first workout to populate daily workout counts.</p><a href="{{ url_for('main.workouts') }}">Explore workouts ↗</a></div>
+    {% endif %}
+  </article>
+  <article class="panel chart-panel">
+    <div class="panel-heading"><div><small>ACTIVE TIME</small><h3>Minutes by day (30 days)</h3></div></div>
+    {% if total %}
+      <canvas id="durationChart" height="190"></canvas>
+    {% else %}
+      <div class="empty-chart"><span>◷</span><b>Activity time appears here</b><p>Your logged minutes will fill this graph.</p></div>
+    {% endif %}
+  </article>
+</div>
+
+<div class="content-grid">
+  <article class="panel chart-panel">
+    <div class="panel-heading"><div><small>STEP HISTORY</small><h3>Daily steps (30 days)</h3></div></div>
+    {% if total_steps %}
+      <canvas id="stepsChart" height="170"></canvas>
+    {% else %}
+      <div class="empty-chart"><span>⌁</span><b>No step records yet</b><p>Log steps manually or via CSV on the Wearables page.</p><a href="{{ url_for('main.wearable') }}">Open Wearables ↗</a></div>
+    {% endif %}
+  </article>
+  <article class="panel chart-panel">
+    <div class="panel-heading"><div><small>ENERGY ESTIMATES</small><h3>{% if is_adult %}Estimated workout kcal (30 days){% else %}Protected under 18{% endif %}</h3></div></div>
+    {% if is_adult and total %}
+      <canvas id="caloriesChart" height="170"></canvas>
+    {% elif not is_adult %}
+      <div class="empty-chart"><span>✓</span><b>Calorie estimates disabled under 18</b><p>Progress stays activity-focused for accounts under 18.</p></div>
+    {% else %}
+      <div class="empty-chart"><span>✳</span><b>No workout calorie estimates yet</b><p>Adult workout logs with profile weight record approximate MET estimates.</p></div>
+    {% endif %}
+  </article>
+</div>
+
+{% if fp is defined %}
+<div class="content-grid section-gap">
+  <article class="panel">
+    <div class="panel-heading">
+      <div><small>CONSISTENCY &amp; MILESTONES</small><h3>Streaks &amp; badges ({{ fp.earned_count }}/9)</h3></div>
+      <span class="tag">{{ fp.stats.current_streak }}w streak · Best {{ fp.stats.longest_streak }}w</span>
+    </div>
+
+    <div class="metric-grid" style="margin-bottom:14px">
+      <article class="metric-card"><small>WORKOUT DAYS</small><b>{{ fp.stats.workout_days }}</b><span>All-time active days</span></article>
+      <article class="metric-card"><small>EXERCISES DONE</small><b>{{ fp.stats.exercises_done }}</b><span>Logged completions</span></article>
+      {% if fp.stats.style == 'yoga' %}
+        <article class="metric-card"><small>LONGEST HOLD</small><b>{{ fp.stats.longest_hold_seconds }}s</b><span>Single yoga pose</span></article>
+      {% else %}
+        <article class="metric-card"><small>WEIGHT LIFTED</small><b>{{ fp.stats.volume_display }} <small>{{ fp.stats.units }}</small></b><span>Total logged volume</span></article>
+      {% endif %}
+      <article class="metric-card"><small>TOTAL TIME</small><b>{{ fp.stats.minutes }} <small>min</small></b><span>All logged sessions</span></article>
+    </div>
+
+    {% if fp.milestone %}
+      <div style="margin-bottom:14px">
+        <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px">
+          <span>Next milestone: <b>{{ fp.milestone.target }} workout days</b></span>
+          <span class="muted">{{ fp.milestone.remaining }} to go</span>
+        </div>
+        <div class="progress-track large"><i style="width:{{ fp.milestone.pct }}%"></i></div>
+      </div>
+    {% endif %}
+
+    <div class="badge-grid">
+      {% for b in fp.badges %}
+        <div class="badge-tile {{ 'is-earned' if b.earned else '' }}">
+          <b>{{ '★ ' if b.earned else '○ ' }}{{ b.title }}</b>
+          <small>{{ b.hint }}</small>
+        </div>
+      {% endfor %}
+    </div>
+  </article>
+
+  <article class="panel">
+    <div class="panel-heading">
+      <div><small>ACTIVITY CALENDAR</small><h3>{{ heatmap.label }} ({{ heatmap.active_days }} active days)</h3></div>
+      <div style="display:flex;gap:6px">
+        {% if prev_month %}<a class="btn btn-outline btn-small" data-preserve-scroll="1" href="{{ url_for('main.progress', month=prev_month) }}">‹ Prev</a>{% endif %}
+        {% if next_month %}<a class="btn btn-outline btn-small" data-preserve-scroll="1" href="{{ url_for('main.progress', month=next_month) }}">Next ›</a>{% endif %}
+      </div>
+    </div>
+
+    <div class="heatmap-head">
+      {% for wd in ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'] %}<span>{{ wd }}</span>{% endfor %}
+    </div>
+    <div class="heatmap-grid">
+      {% for week in heatmap.weeks %}
+        {% for cell in week %}
+          {% if cell %}
+            <div class="heatmap-cell lvl-{{ cell.level }}" title="{{ cell.iso }}: {{ cell.count }} exercise(s)">{{ cell.day }}</div>
+          {% else %}
+            <div class="heatmap-cell empty"></div>
+          {% endif %}
+        {% endfor %}
+      {% endfor %}
+    </div>
+
+    {% if fp.stats.style != 'yoga' %}
+      <div style="margin-top:16px">
+        <div class="panel-heading" style="margin-bottom:8px"><div><small>DOUBLE PROGRESSION</small><h4>Best lifts</h4></div></div>
+        {% if fp.best_lifts %}
+          {% for lift in fp.best_lifts[:6] %}
+            <div class="list-row"><b>{{ lift.exercise_name }}</b><small>{{ lift.date }}</small><strong>{{ lift.weight_display }}</strong></div>
+          {% endfor %}
+        {% else %}
+          <div class="empty-inline"><p>Log weights on your weekly workouts to track personal bests.</p></div>
+        {% endif %}
+      </div>
+    {% endif %}
+  </article>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+const labels = {{ labels|tojson }}, count = {{ workouts|tojson }}, mins = {{ durations|tojson }}, steps = {{ steps|tojson }}, kcal = {{ calories|tojson }};
+const chartOptions = {
+  responsive: true,
+  plugins: { legend: { display: false } },
+  scales: { y: { beginAtZero: true, grid: { color: 'rgba(128,150,138,0.16)' } }, x: { grid: { display: false }, ticks: { maxTicksLimit: 8 } } }
+};
+for (const [id, data, color] of [['workoutsChart', count, '#17664e'], ['durationChart', mins, '#c9a64d'], ['stepsChart', steps, '#6c86aa'], ['caloriesChart', kcal, '#53a37b']]) {
+  const el = document.getElementById(id);
+  if (el) new Chart(el, { type: 'line', data: { labels, datasets: [{ data, borderColor: color, backgroundColor: color + '22', fill: true, tension: 0.35, pointRadius: 2 }] }, options: chartOptions });
+}
+</script>
+{% endblock %}

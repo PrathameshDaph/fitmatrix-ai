@@ -1,0 +1,280 @@
+{% extends 'base.html' %}
+{% block title %}AI Assistant — FITMATRIX AI{% endblock %}
+{% block crumb %}AI Fitness Assistant{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">PERSONALIZED PLANNER</div>
+    <h1>AI Fitness &amp; Food Assistant <span class="mini-spark">✳</span></h1>
+    <p>Clear daily workout, food, and calorie guidance tailored to your profile.</p>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    {% if overrides %}<a href="{{ url_for('main.assistant') }}" class="btn btn-gold">Reset to saved profile</a>{% endif %}
+    <a href="{{ url_for('main.profile') }}" class="btn btn-outline">Edit profile ↗</a>
+  </div>
+</div>
+
+{% if overrides %}
+<div class="warn-note" style="margin-top:0;margin-bottom:16px">
+  <b>What-If Simulation Active:</b> Showing temporary results for
+  Goal = <b>{{ overrides.get('goal') or current_user.goal }}</b> ·
+  Experience = <b>{{ overrides.get('experience') or current_user.experience }}</b> ·
+  Equipment = <b>{{ overrides.get('equipment') or current_user.equipment }}</b> ·
+  Duration = <b>{{ overrides.get('workout_minutes') or current_user.workout_minutes }} min</b> ·
+  Diet = <b>{{ overrides.get('food_preference') or current_user.food_preference }}</b>.
+  (Your saved profile was not modified.)
+</div>
+{% endif %}
+
+{% set cal = result.calorie_summary %}
+<div class="metric-grid">
+  {% if cal.is_adult %}
+    <article class="metric-card">
+      <span class="metric-icon">✳</span>
+      <small>SUGGESTED DAILY CALORIES*</small>
+      {% if cal.daily_reference %}
+        <b>{{ cal.daily_reference.suggested_kcal_midpoint }} <small>kcal</small></b>
+        <span>Range {{ cal.daily_reference.suggested_kcal_range[0] }}–{{ cal.daily_reference.suggested_kcal_range[1] }} kcal</span>
+      {% else %}
+        <b class="metric-word">Add height/weight</b>
+        <span><a href="{{ url_for('main.profile') }}" class="text-link">Update profile ↗</a></span>
+      {% endif %}
+    </article>
+    <article class="metric-card">
+      <span class="metric-icon">↗</span>
+      <small>WORKOUT BURN*</small>
+      <b>{% if cal.suggested_workout_kcal is not none %}{{ cal.suggested_workout_kcal }} <small>kcal</small>{% else %}—{% endif %}</b>
+      <span>{{ result.total_minutes }}-min {{ result.category }} session</span>
+    </article>
+    <article class="metric-card">
+      <span class="metric-icon">◌</span>
+      <small>TOP MEALS TOTAL*</small>
+      <b>{{ cal.suggested_meals_kcal if cal.suggested_meals_kcal is not none else '—' }} <small>kcal</small></b>
+      <span>4 profile-matched meal picks</span>
+    </article>
+    <article class="metric-card">
+      <span class="metric-icon">✓</span>
+      <small>VALIDATION</small>
+      <b class="metric-word">{{ 'All Passed' if result.validation.is_valid else 'Needs Review' }}</b>
+      <span>{{ result.all_eligible_recommendations|length }} workouts · {{ result.all_eligible_foods|length }} foods eligible</span>
+    </article>
+  {% else %}
+    <article class="metric-card" style="grid-column:span 4">
+      <span class="metric-icon">✓</span>
+      <small>UNDER-18 SAFEGUARD</small>
+      <b class="metric-word">Activity &amp; nourishment focused</b>
+      <span>Calorie estimates are turned off for accounts under 18. Your eligible workouts and foods are shown below.</span>
+    </article>
+  {% endif %}
+</div>
+
+<div class="content-grid equal">
+  <!-- Workout Recommendation Card -->
+  <section class="panel">
+    <div class="panel-heading">
+      <div><small>RECOMMENDED WORKOUT</small><h3>{{ result.workout_name }}</h3></div>
+      <span class="tag">{{ result.total_minutes }} min · {{ result.category }}</span>
+    </div>
+    {% for item in result.recommendations %}
+      <div class="list-row">
+        <span class="row-icon">↗</span>
+        <span>
+          <b>{{ item.exercise_name }}</b>
+          <small>{{ item.sets }}×{{ item.reps }} · {{ item.duration_min }} min · {{ item.equipment }}{% if item.estimated_kcal is not none %} · ~{{ item.estimated_kcal }} kcal*{% endif %}</small>
+        </span>
+        <span class="status-pill pass">{{ item.phase }}</span>
+      </div>
+    {% else %}
+      <div class="empty-inline"><b>No matching exercises</b><p>Adjust your equipment or time preferences.</p></div>
+    {% endfor %}
+
+    <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+      <form method="post" action="{{ url_for('main.workouts') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="generate">
+        <input type="hidden" name="focus_category" value="{{ result.category }}">
+        <input type="hidden" name="max_minutes" value="{{ overrides.get('workout_minutes') or current_user.workout_minutes or 30 }}">
+        <button class="btn btn-green btn-small">Start this workout in Runner ↗</button>
+      </form>
+    </div>
+
+    <details class="clean-collapse">
+      <summary>All eligible workout recommendations ({{ result.all_eligible_recommendations|length }})</summary>
+      <p class="muted" style="margin-top:0">Every exercise matching your constraints:</p>
+      <div style="max-height:280px;overflow:auto">
+        <table class="data-table">
+          <thead><tr><th>Exercise</th><th>Focus</th><th>Sets×Reps</th><th>Time</th>{% if cal.is_adult %}<th>Burn*</th>{% endif %}</tr></thead>
+          <tbody>
+            {% for item in result.all_eligible_recommendations %}
+              <tr>
+                <td><b>{{ item.exercise_name }}</b><br><small class="muted">{{ item.explanation }}</small></td>
+                <td>{{ item.category }}</td>
+                <td>{{ item.sets }}×{{ item.reps }}</td>
+                <td>{{ item.duration_min }}m</td>
+                {% if cal.is_adult %}<td>{{ item.estimated_kcal ~ ' kcal' if item.estimated_kcal is not none else '—' }}</td>{% endif %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  </section>
+
+  <!-- Food Recommendation Card -->
+  <section class="panel">
+    <div class="panel-heading">
+      <div><small>RECOMMENDED FOODS</small><h3>Daily meal picks ({{ result.food_set_summary.food_preference|title }})</h3></div>
+      {% if cal.is_adult and cal.daily_reference %}
+        <span class="tag">Target: {{ cal.daily_reference.macro_reference_g.protein_g }}P / {{ cal.daily_reference.macro_reference_g.carbs_g }}C / {{ cal.daily_reference.macro_reference_g.fat_g }}F g</span>
+      {% endif %}
+    </div>
+    {% for food in result.food_recommendations %}
+      <div class="list-row">
+        <span class="row-icon">◌</span>
+        <span>
+          <b>{{ food.name }} <small style="display:inline;color:var(--gold)">· {{ food.suggested_meal|title }}</small></b>
+          <small>{{ food.serving }} · P {{ food.protein_g }}g / C {{ food.carbs_g }}g / F {{ food.fat_g }}g{% if food.energy_kcal is not none %} · ~{{ food.energy_kcal|round|int }} kcal*{% endif %}</small>
+        </span>
+        <form method="post" action="{{ url_for('main.nutrition') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="food_id" value="{{ food.id }}">
+          <input type="hidden" name="servings" value="1">
+          <input type="hidden" name="meal" value="{{ food.suggested_meal }}">
+          <button class="btn btn-gold btn-small">＋ Log</button>
+        </form>
+      </div>
+    {% else %}
+      <div class="empty-inline"><b>No foods matched your dietary filters.</b></div>
+    {% endfor %}
+
+    <details class="clean-collapse">
+      <summary>All eligible food recommendations ({{ result.all_eligible_foods|length }})</summary>
+      <div style="max-height:280px;overflow:auto">
+        <table class="data-table">
+          <thead><tr><th>Food</th><th>Meal</th>{% if cal.is_adult %}<th>kcal*</th>{% endif %}<th>P/C/F</th><th></th></tr></thead>
+          <tbody>
+            {% for food in result.all_eligible_foods %}
+              <tr>
+                <td><b>{{ food.name }}</b><br><small class="muted">{{ food.serving }}</small></td>
+                <td>{{ food.suggested_meal|title }}</td>
+                {% if cal.is_adult %}<td>{{ food.energy_kcal|round|int if food.energy_kcal is not none else '—' }}</td>{% endif %}
+                <td>{{ food.protein_g }}/{{ food.carbs_g }}/{{ food.fat_g }}</td>
+                <td>
+                  <form method="post" action="{{ url_for('main.nutrition') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="food_id" value="{{ food.id }}">
+                    <input type="hidden" name="servings" value="1">
+                    <input type="hidden" name="meal" value="{{ food.suggested_meal }}">
+                    <button class="btn btn-green btn-small">＋</button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </details>
+    <p class="fine-print">{{ result.food_disclaimer }}</p>
+  </section>
+</div>
+
+<!-- Optional What-If Simulator & Decision Tree Trace (Collapsed by default for clean UI) -->
+<div class="content-grid equal">
+  <details class="panel clean-collapse" style="margin-top:0" {% if overrides %}open{% endif %}>
+    <summary>What-If Simulator: test different goals, equipment &amp; diet</summary>
+    {% set sim_goal = overrides.get('goal') or current_user.goal %}
+    {% set sim_exp = overrides.get('experience') or current_user.experience %}
+    {% set sim_equip = overrides.get('equipment') or current_user.equipment %}
+    {% set sim_min = overrides.get('workout_minutes') or current_user.workout_minutes or 30 %}
+    {% set sim_food = overrides.get('food_preference') or current_user.food_preference or 'any' %}
+    {% set sim_allergies = overrides.get('allergies') if overrides.get('allergies') is not none else (current_user.allergies or '') %}
+    <form method="post" class="form-grid" style="margin-bottom:0">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Goal
+        <select name="goal">{% for g in ['general fitness','strength','cardio','endurance','mobility','flexibility'] %}<option {{ 'selected' if sim_goal == g }}>{{ g }}</option>{% endfor %}</select>
+      </label>
+      <label>Experience
+        <select name="experience">{% for x in ['beginner','intermediate','advanced'] %}<option {{ 'selected' if sim_exp == x }}>{{ x }}</option>{% endfor %}</select>
+      </label>
+      <label>Equipment <input name="equipment" value="{{ sim_equip }}"></label>
+      <label>Duration (min) <input type="number" name="workout_minutes" min="5" max="180" value="{{ sim_min }}"></label>
+      <label>Diet
+        <select name="food_preference">{% for fp in ['any','vegetarian','vegan'] %}<option {{ 'selected' if sim_food == fp }}>{{ fp }}</option>{% endfor %}</select>
+      </label>
+      <label>Allergies <input name="allergies" value="{{ sim_allergies }}"></label>
+      <button class="btn btn-gold btn-small span-2">Re-run recommendations ✳</button>
+    </form>
+  </details>
+
+  <details class="panel clean-collapse" style="margin-top:0">
+    <summary>Why this appeared: Decision Tree &amp; 7-Step Math Pipeline ({{ result.model_source|replace('_', ' ') }})</summary>
+    {% for step in result.pipeline_steps %}
+      <div class="list-row"><b>{{ step.step }}</b><small>{{ step.detail }}</small></div>
+    {% endfor %}
+    {% for branch in result.rule_decision_tree.decision_path %}
+      <div class="list-row"><b>{{ branch.node }}</b><small>{{ branch.condition }} → {{ branch.branch }}</small></div>
+    {% endfor %}
+    {% if cal.is_adult and cal.daily_reference %}
+      <p class="fine-print"><b>Calorie Formula:</b> {{ cal.daily_reference.formula }}. {{ cal.daily_reference.disclaimer }}</p>
+    {% endif %}
+  </details>
+</div>
+
+<!-- Safe AI Fitness Coach Chat -->
+<section class="panel section-gap">
+  <div class="panel-heading">
+    <div>
+      <small>FITNESS Q&amp;A · SAFETY GUARDRAILS ACTIVE</small>
+      <h3>Ask FITMATRIX Coach</h3>
+    </div>
+    <span class="tag">Non-medical · Plan-aware</span>
+  </div>
+  <p class="muted" style="margin-top:0">Ask about exercise form, reps/sets, swapping moves, or rescheduling missed workouts. Pain/injury or extreme diet prompts automatically include clinical safety reminders.</p>
+  <div id="coachChatLog" class="coach-log">
+    <div class="coach-msg assistant"><b>Coach:</b> Hi {{ current_user.name.split(' ')[0] }}! Ask me anything about your weekly plan or how to perform an exercise safely.</div>
+  </div>
+  <form id="coachChatForm" style="display:flex;gap:8px;margin-top:10px">
+    <input id="coachInput" type="text" maxlength="500" placeholder="e.g. How do reps and sets work, or how do I swap an exercise?" style="flex:1" required>
+    <button type="submit" class="btn btn-green btn-small">Ask coach ↗</button>
+  </form>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function(){
+  const form = document.getElementById('coachChatForm');
+  const input = document.getElementById('coachInput');
+  const log = document.getElementById('coachChatLog');
+  if (!form || !input || !log) return;
+  const history = [];
+
+  function appendMsg(role, text) {
+    const div = document.createElement('div');
+    div.className = 'coach-msg ' + role;
+    const b = document.createElement('b');
+    b.textContent = role === 'user' ? 'You: ' : 'Coach: ';
+    div.appendChild(b);
+    div.appendChild(document.createTextNode(text));
+    log.appendChild(div);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const text = input.value.trim();
+    if (!text) return;
+    history.push({ role: 'user', content: text });
+    appendMsg('user', text);
+    input.value = '';
+    try {
+      const data = await window.FitMatrix.postJson('/api/coach', { messages: history });
+      history.push({ role: 'assistant', content: data.reply });
+      appendMsg('assistant', data.reply);
+    } catch (err) {
+      appendMsg('assistant', err.message || 'Could not reach the coach right now.');
+    }
+  });
+})();
+</script>
+{% endblock %}

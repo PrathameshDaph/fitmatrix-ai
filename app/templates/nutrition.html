@@ -1,0 +1,131 @@
+{% extends 'base.html' %}
+{% block title %}Nutrition — FITMATRIX AI{% endblock %}
+{% block crumb %}Nutrition{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">AWARENESS, WITHOUT RESTRICTION</div>
+    <h1>Nutrition &amp; Daily Food Diary</h1>
+    <p>Search foods from the local reference dataset, log portions by meal, and track daily macro totals dynamically.</p>
+  </div>
+  <span class="tag">Local food database · Approximate reference values</span>
+</div>
+
+<div class="metric-grid nutrition-metrics">
+  {% for key, label in [('energy_kcal','Energy'),('protein_g','Protein'),('carbs_g','Carbohydrates'),('fat_g','Fat')] %}
+  <article class="metric-card">
+    <small>{{ label|upper }} · LOGGED TODAY</small>
+    <b>{{ totals[key]|round(1) }}{% if key=='energy_kcal' %}<small> kcal*</small>{% else %}<small> g</small>{% endif %}</b>
+    <span>Calculated dynamically from today's diary</span>
+  </article>
+  {% endfor %}
+</div>
+
+<div class="content-grid">
+  <section class="panel">
+    <div class="panel-heading">
+      <div><small>FOOD SEARCH &amp; SELECTION</small><h3>Choose an item ({{ foods|length }} matched)</h3></div>
+    </div>
+    <form class="filter-bar">
+      <input name="q" placeholder="Search foods or categories (e.g. Roti, Paneer, Oats)" value="{{ request.args.get('q','') }}">
+      <button class="btn btn-green btn-small">Search</button>
+    </form>
+    <div class="food-list">
+      {% for food in foods %}
+      <div class="food-row">
+        <span class="food-icon">◌</span>
+        <div class="food-info">
+          <b>{{ food.name }}</b>
+          <small>{{ food.serving }} · {{ food.category }} · P {{ food.protein_g }}g / C {{ food.carbs_g }}g / F {{ food.fat_g }}g{% if food.allergens %} · Contains {{ food.allergens }}{% endif %}</small>
+        </div>
+        <div class="food-kcal">{{ food.energy_kcal|round|int }}<small>kcal*</small></div>
+        <form method="post" class="meal-add">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="food_id" value="{{ food.id }}">
+          <input type="number" name="servings" value="1" min="0.25" max="20" step="0.25" title="Portion multiplier">
+          <select name="meal">
+            <option value="breakfast">breakfast</option>
+            <option value="lunch">lunch</option>
+            <option value="dinner">dinner</option>
+            <option value="snack">snack</option>
+          </select>
+          <button class="btn btn-green btn-small">Add</button>
+        </form>
+      </div>
+      {% else %}
+      <div class="empty-inline">No foods match your search or allergy/preference filters.</div>
+      {% endfor %}
+    </div>
+    <p class="fine-print">*Approximate reference values from the local dataset (`datasets/food_nutrition.csv`). Actual nutrition varies by preparation and brand; values are never presented as exact measurements.</p>
+  </section>
+
+  <aside class="panel">
+    <div class="panel-heading"><div><small>TODAY'S FOOD DIARY</small><h3>Grouped by meal</h3></div></div>
+    {% if today_logs %}
+      {% for meal_name in ['breakfast','lunch','dinner','snack'] %}
+        {% set entries = diary[meal_name] %}
+        {% set mt = meal_totals[meal_name] %}
+        <div class="diary-group">
+          <div class="diary-head">
+            <span class="diary-title">{{ meal_name|title }}</span>
+            <span class="diary-kcal">{{ mt.energy_kcal|round(0)|int }} kcal*</span>
+          </div>
+          {% if entries %}
+            <div class="diary-macros">
+              <span>P {{ mt.protein_g }}g</span>
+              <span>C {{ mt.carbs_g }}g</span>
+              <span>F {{ mt.fat_g }}g</span>
+            </div>
+          {% endif %}
+          {% for log in entries %}
+            <div class="diary-item">
+              <div class="diary-item-info">
+                <b>{{ log.food.name }}</b>
+                <small>{{ log.servings }}× {{ log.food.serving }} · {{ (log.food.energy_kcal * log.servings)|round(0)|int }} kcal*</small>
+              </div>
+              <form method="post" action="{{ url_for('main.delete_meal_log', log_id=log.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="diary-del-btn" title="Remove entry" aria-label="Remove entry">✕</button>
+              </form>
+            </div>
+          {% else %}
+            <small class="muted">No items logged for {{ meal_name }}.</small>
+          {% endfor %}
+        </div>
+      {% endfor %}
+      <div style="max-width:220px;margin:14px auto 0"><canvas id="macroChart"></canvas></div>
+    {% else %}
+      <div class="empty-inline"><b>No meals logged today</b><p>Add any food on the left to build today's breakfast, lunch, dinner, and snack summary.</p></div>
+    {% endif %}
+
+    {% if logs %}
+      <div class="panel-heading" style="margin-top:18px"><div><small>RECENT HISTORY</small><h3>Latest logs</h3></div></div>
+      {% for log in logs[:8] %}
+        <div class="list-row">
+          <span class="row-icon">◌</span>
+          <span><b>{{ log.food.name }}</b><small>{{ log.meal|title }} · {{ log.logged_at.strftime('%b %d') }}</small></span>
+          <strong>{{ log.servings }}×</strong>
+        </div>
+      {% endfor %}
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if today_logs %}
+<script>
+const mCtx = document.getElementById('macroChart');
+if (mCtx) {
+  new Chart(mCtx, {
+    type: 'doughnut',
+    data: {
+      labels: ['Protein (g)', 'Carbs (g)', 'Fat (g)'],
+      datasets: [{ data: [{{ totals.protein_g }}, {{ totals.carbs_g }}, {{ totals.fat_g }}], backgroundColor: ['#17664e', '#c9a64d', '#6c86aa'], borderWidth: 0 }]
+    },
+    options: { cutout: '60%', plugins: { legend: { position: 'bottom', labels: { boxWidth: 8, font: { size: 10 } } } } }
+  });
+}
+</script>
+{% endif %}
+{% endblock %}

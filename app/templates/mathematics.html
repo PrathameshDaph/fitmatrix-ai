@@ -1,0 +1,390 @@
+{% extends 'base.html' %}
+{% block title %}Mathematical Engine — FITMATRIX AI{% endblock %}
+{% block crumb %}Discrete Mathematics Engine{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">DISCRETE MATHEMATICS CAPSTONE ENGINE</div>
+    <h1>Mathematics in Motion</h1>
+    <p>All seven discrete mathematics units operate live on your profile, workout logs, and exercise library.</p>
+  </div>
+  <button type="button" id="runMathDemoBtn" class="btn btn-green">⟳ Recompute live math API</button>
+</div>
+
+<div class="math-tabs" role="tablist">
+  <button type="button" class="tab-btn active" data-tab="sets">01 · Set Theory</button>
+  <button type="button" class="tab-btn" data-tab="relations">02 · Relations &amp; Functions</button>
+  <button type="button" class="tab-btn" data-tab="graph">03 · Graph Theory</button>
+  <button type="button" class="tab-btn" data-tab="trees">04 · Trees &amp; Decision Path</button>
+  <button type="button" class="tab-btn" data-tab="counting">05 · Counting &amp; Combinatorics</button>
+  <button type="button" class="tab-btn" data-tab="modular">06 · Modular Arithmetic</button>
+  <button type="button" class="tab-btn" data-tab="validation">07 · Logic Validation</button>
+</div>
+
+<!-- 01 SET THEORY -->
+<section class="panel tab-panel active" id="tab-sets">
+  <div class="panel-heading">
+    <div><small>UNIT 01 · SET THEORY</small><h3>Eligibility Filtering &amp; Plan Comparison</h3></div>
+    <span class="tag">E_eligible = (E_equip ∩ E_goal ∩ E_diff) \ E_avoid</span>
+  </div>
+  <div class="metric-grid">
+    <article class="metric-card"><small>|UNIVERSE|</small><b>{{ math_data.sets.cardinalities.universe }}</b><span>All library exercises</span></article>
+    <article class="metric-card"><small>|EQUIPMENT OK|</small><b>{{ math_data.sets.cardinalities.equipment_compatible }}</b><span>Subset check: {{ 'E_elig ⊆ E_equip ✓' if math_data.sets.subset_eligible_in_equipment else 'False' }}</span></article>
+    <article class="metric-card"><small>|GOAL MATCH|</small><b>{{ math_data.sets.cardinalities.goal_matching }}</b><span>|Equip ∪ Goal| (Incl-Excl): {{ math_data.sets.cardinalities.inclusion_exclusion_equip_or_goal }}</span></article>
+    <article class="metric-card"><small>|ELIGIBLE|</small><b>{{ math_data.sets.cardinalities.eligible }}</b><span>Avoided excluded: {{ math_data.sets.cardinalities.avoided }}</span></article>
+  </div>
+
+  <div class="content-grid equal">
+    <div>
+      <h4>Equipment ∩ Goal Intersection ({{ math_data.sets.intersection_equip_and_goal|length }})</h4>
+      <div class="chip-list">
+        {% for name in math_data.sets.intersection_equip_and_goal %}<span class="chip">{{ name }}</span>{% else %}<span class="muted">Empty intersection</span>{% endfor %}
+      </div>
+      <h4 style="margin-top:14px">Final Eligible Set ({{ math_data.sets.eligible|length }})</h4>
+      <div class="chip-list">
+        {% for name in math_data.sets.eligible %}<span class="chip">{{ name }}</span>{% else %}<span class="muted">None</span>{% endfor %}
+      </div>
+      <h4 style="margin-top:14px">Set Difference: Excluded by Equipment ({{ math_data.sets.difference_excluded_equipment|length }})</h4>
+      <div class="chip-list">
+        {% for name in math_data.sets.difference_excluded_equipment %}<span class="chip muted-chip">{{ name }}</span>{% else %}<span class="muted">None excluded by equipment</span>{% endfor %}
+      </div>
+    </div>
+    <div>
+      <h4>Workout Plan Set Comparison (Latest 2 Saved Plans)</h4>
+      {% if math_data.sets.plan_comparison.plan_a or math_data.sets.plan_comparison.plan_b %}
+        <p class="muted"><b>Common (Plan A ∩ Plan B):</b> {{ math_data.sets.plan_comparison.common_exercises|join(', ') or 'None' }}</p>
+        <p class="muted"><b>Union (Plan A ∪ Plan B):</b> {{ math_data.sets.plan_comparison.combined_exercises|join(', ') or 'None' }}</p>
+        <p class="muted"><b>Difference (Plan A \ Plan B):</b> {{ math_data.sets.plan_comparison.only_in_plan_a|join(', ') or 'None' }}</p>
+      {% else %}
+        <p class="muted">Generate at least 2 workout plans on the Workouts page to compare common exercises (A ∩ B) and differences (A \ B).</p>
+      {% endif %}
+      <h4 style="margin-top:14px">Per-Exercise Eligibility Proof</h4>
+      <div style="max-height:220px;overflow:auto">
+        <table class="data-table">
+          <thead><tr><th>Exercise</th><th>Status</th><th>Set Explanation</th></tr></thead>
+          <tbody>
+            {% for row in math_data.sets.explanations[:12] %}
+              <tr><td>{{ row.exercise }}</td><td><span class="status-pill {{ 'pass' if row.eligible else 'fail' }}">{{ 'IN' if row.eligible else 'OUT' }}</span></td><td>{{ row.reason }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 02 RELATIONS & FUNCTIONS -->
+<section class="panel tab-panel" id="tab-relations">
+  <div class="panel-heading">
+    <div><small>UNIT 02 · RELATIONS &amp; FUNCTIONS</small><h3>Fitness Relations, Equivalence, Partial Orders &amp; Mappings</h3></div>
+  </div>
+  <div class="content-grid equal">
+    <div>
+      <h4>{{ math_data.relations.equivalence_relation.name }}</h4>
+      <table class="data-table">
+        <tr><th>Reflexive</th><td>{{ math_data.relations.equivalence_relation.reflexive }}</td><th>Symmetric</th><td>{{ math_data.relations.equivalence_relation.symmetric }}</td></tr>
+        <tr><th>Antisymmetric</th><td>{{ math_data.relations.equivalence_relation.antisymmetric }}</td><th>Transitive</th><td>{{ math_data.relations.equivalence_relation.transitive }}</td></tr>
+        <tr><th>Equivalence Relation?</th><td colspan="3"><span class="status-pill pass">{{ math_data.relations.equivalence_relation.is_equivalence }}</span></td></tr>
+      </table>
+      <p class="muted" style="margin-top:8px">Equivalence classes by category:</p>
+      {% for cat, members in math_data.relations.equivalence_relation.equivalence_classes.items() %}
+        <div class="list-row"><b>[{{ cat }}]</b><small>{{ members|join(', ') }}</small></div>
+      {% endfor %}
+    </div>
+    <div>
+      <h4>{{ math_data.relations.partial_order.name }}</h4>
+      <table class="data-table">
+        <tr><th>Reflexive</th><td>{{ math_data.relations.partial_order.reflexive }}</td><th>Symmetric</th><td>{{ math_data.relations.partial_order.symmetric }}</td></tr>
+        <tr><th>Antisymmetric</th><td>{{ math_data.relations.partial_order.antisymmetric }}</td><th>Transitive</th><td>{{ math_data.relations.partial_order.transitive }}</td></tr>
+        <tr><th>Partial Order?</th><td colspan="3"><span class="status-pill pass">{{ math_data.relations.partial_order.is_partial_order }}</span></td></tr>
+      </table>
+      <h4 style="margin-top:14px">Function Classification (Fitness Mappings)</h4>
+      {% for key, fn in math_data.relations.functions.items() %}
+        <div class="list-row">
+          <span>
+            <b>{{ fn.description }}</b>
+            <small>Injective: {{ fn.properties.injective }} · Surjective: {{ fn.properties.surjective }} · Bijective: {{ fn.properties.bijective }}</small>
+          </span>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+  <h4 style="margin-top:16px">Domain Relations (Exercise ↔ Muscle Group &amp; Equipment, User ↔ Plans)</h4>
+  <div class="content-grid equal">
+    <table class="data-table">
+      <thead><tr><th>Exercise</th><th>Muscle Group</th><th>Required Equipment</th></tr></thead>
+      <tbody>
+        {% for i in range(math_data.relations.mappings.exercise_muscle|length) %}
+          <tr>
+            <td>{{ math_data.relations.mappings.exercise_muscle[i].exercise }}</td>
+            <td>{{ math_data.relations.mappings.exercise_muscle[i].muscle_group }}</td>
+            <td>{{ math_data.relations.mappings.exercise_equipment[i].equipment }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <div>
+      <p class="muted"><b>Goal → Category Mapping:</b></p>
+      {% for g, cats in math_data.relations.mappings.goal_category.items() %}
+        <div class="list-row"><b>{{ g|title }}</b><small>{{ cats|join(', ') }}</small></div>
+      {% endfor %}
+    </div>
+  </div>
+  {% if math_data.fitpath_math is defined %}
+  <div class="content-grid equal" style="margin-top:16px">
+    <div>
+      <h4>Hasse Diagram Covering Pairs (Progression Partial Order)</h4>
+      {% for a, b in math_data.fitpath_math.hasse_edges %}
+        <div class="list-row"><b>{{ a }}</b><small>→ {{ b }}</small></div>
+      {% else %}
+        <p class="muted">No progression covering edges.</p>
+      {% endfor %}
+    </div>
+    <div>
+      <h4>Swap Equivalence Classes (Same Muscle Group &amp; Equipment)</h4>
+      {% for cls in math_data.fitpath_math.swap_classes %}
+        <div class="list-row"><b>{{ cls.key }}</b><small>{{ cls.members|join(', ') }}</small></div>
+      {% else %}
+        <p class="muted">Add more equipment to unlock multi-exercise swap classes.</p>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+</section>
+
+<!-- 03 GRAPH THEORY -->
+<section class="panel tab-panel" id="tab-graph">
+  <div class="panel-heading">
+    <div><small>UNIT 03 · GRAPH THEORY</small><h3>Interactive Fitness Dependency Graph</h3></div>
+    <span class="tag">{{ math_data.graph.nodes|length }} vertices · {{ math_data.graph.edges|length }} edges</span>
+  </div>
+  <div class="warn-note" style="margin-top:0;margin-bottom:14px">{{ math_data.graph.disclaimer }}</div>
+
+  <div class="filter-bar">
+    <label style="font-size:11px;display:flex;align-items:center;gap:6px">Start Vertex:
+      <select id="graphStartSelect">
+        {% for n in math_data.graph.nodes %}<option value="{{ n.id }}" {{ 'selected' if n.id == math_data.graph.start_node }}>{{ n.id }} ({{ n.phase }})</option>{% endfor %}
+      </select>
+    </label>
+    <label style="font-size:11px;display:flex;align-items:center;gap:6px">Target Vertex:
+      <select id="graphEndSelect">
+        {% for n in math_data.graph.nodes %}<option value="{{ n.id }}" {{ 'selected' if n.id == math_data.graph.end_node }}>{{ n.id }} ({{ n.phase }})</option>{% endfor %}
+      </select>
+    </label>
+    <button type="button" id="recomputeGraphBtn" class="btn btn-green btn-small">Run Dijkstra / BFS / DFS</button>
+  </div>
+
+  <div class="graph-canvas-wrap">
+    <svg id="dependencyGraphSvg" viewBox="0 0 860 320" width="100%" height="300"></svg>
+  </div>
+
+  <div class="content-grid equal" style="margin-top:16px">
+    <div>
+      <h4>Path &amp; Traversal Results</h4>
+      <div class="list-row"><b>Dijkstra Shortest Path</b><small id="graphDijkstraOut">{% if math_data.graph.shortest_path %}{{ math_data.graph.shortest_path.path|join(' → ') }} (cost: {{ math_data.graph.shortest_path.cost }} min){% else %}No directed path{% endif %}</small></div>
+      <div class="list-row"><b>4-Stage Sequence</b><small>{{ math_data.graph.educational_4stage_sequence|join(' → ') }}</small></div>
+      <div class="list-row"><b>BFS Traversal</b><small id="graphBfsOut">{{ math_data.graph.bfs_order|join(' → ') }}</small></div>
+      <div class="list-row"><b>DFS Traversal</b><small id="graphDfsOut">{{ math_data.graph.dfs_order|join(' → ') }}</small></div>
+      <div class="list-row"><b>Connected Components</b><small>{{ math_data.graph.connected_components|length }} component(s) · Bipartite: {{ math_data.graph.is_bipartite }}</small></div>
+      <div class="list-row"><b>Greedy Graph Coloring</b><small>{% for k,v in math_data.graph.graph_coloring.items() %}{{ k }}: Slot {{ v }}{% if not loop.last %}, {% endif %}{% endfor %}</small></div>
+      {% if math_data.fitpath_math is defined %}
+      <div class="list-row"><b>Muscle Conflict χ(G)</b><small>Chromatic number = {{ math_data.fitpath_math.muscle_colouring.chromatic_number }} · Optimal split: {% for g in math_data.fitpath_math.muscle_schedule.groups %}[{{ g|join(', ') }}]{% if not loop.last %} | {% endif %}{% endfor %}</small></div>
+      {% endif %}
+    </div>
+    <div>
+      <h4>Adjacency Matrix (Weighted Transition Cost)</h4>
+      <div style="overflow:auto;max-height:240px">
+        <table class="data-table matrix-table">
+          <thead><tr><th></th>{% for n in math_data.graph.adjacency_matrix.nodes %}<th>{{ n[:8] }}</th>{% endfor %}</tr></thead>
+          <tbody>
+            {% for i in range(math_data.graph.adjacency_matrix.nodes|length) %}
+              <tr><th>{{ math_data.graph.adjacency_matrix.nodes[i][:8] }}</th>
+                {% for val in math_data.graph.adjacency_matrix.matrix[i] %}<td>{{ val }}</td>{% endfor %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <h4 style="margin-top:12px">Incidence Matrix (Nodes × {{ math_data.graph.incidence_matrix.edges|length }} Edges)</h4>
+      <div style="overflow:auto;max-height:160px">
+        <table class="data-table matrix-table">
+          <thead><tr><th>Node</th>{% for e in math_data.graph.incidence_matrix.edges[:10] %}<th>E{{ loop.index }}</th>{% endfor %}</tr></thead>
+          <tbody>
+            {% for i in range(math_data.graph.incidence_matrix.nodes|length) %}
+              <tr><th>{{ math_data.graph.incidence_matrix.nodes[i][:10] }}</th>
+                {% for val in math_data.graph.incidence_matrix.matrix[i][:10] %}<td>{{ val }}</td>{% endfor %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 04 TREES -->
+<section class="panel tab-panel" id="tab-trees">
+  <div class="panel-heading">
+    <div><small>UNIT 04 · TREE ALGORITHMS</small><h3>BST Progression, Traversals, Huffman Coding &amp; Decision Tree</h3></div>
+  </div>
+  <div class="filter-bar">
+    <label style="font-size:11px;display:flex;align-items:center;gap:6px">BST Search Duration (min):
+      <input type="number" id="bstSearchInput" min="1" max="120" value="{{ math_data.trees.bst.search_target_minutes or 10 }}" style="width:90px">
+    </label>
+    <button type="button" id="bstSearchBtn" class="btn btn-green btn-small">Search BST</button>
+  </div>
+  <div class="content-grid equal">
+    <div>
+      <h4>Binary Search Tree (Key = Exercise Duration in min)</h4>
+      <div class="list-row"><b>Search Result</b><small id="bstSearchOut">{{ 'Found' if math_data.trees.bst.search_found else 'Not found' }} ({{ math_data.trees.bst.search_target_minutes }} min) → {{ math_data.trees.bst.matched_exercises|join(', ') or 'None' }}</small></div>
+      <div class="list-row"><b>Inorder (Sorted)</b><small>{{ math_data.trees.bst.inorder|join(', ') }}</small></div>
+      <div class="list-row"><b>Preorder (Root-Left-Right)</b><small>{{ math_data.trees.bst.preorder|join(', ') }}</small></div>
+      <div class="list-row"><b>Postorder (Left-Right-Root)</b><small>{{ math_data.trees.bst.postorder|join(', ') }}</small></div>
+
+      <h4 style="margin-top:16px">Huffman Prefix Coding ({{ math_data.trees.huffman_source }})</h4>
+      <table class="data-table">
+        <thead><tr><th>Symbol</th><th>Frequency</th><th>Huffman Code</th></tr></thead>
+        <tbody>
+          {% for sym, code in math_data.trees.huffman_codes.items() %}
+            <tr><td>{{ sym }}</td><td>{{ math_data.trees.huffman_frequencies[sym] }}</td><td><code>{{ code }}</code></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div>
+      <h4>Decision Tree Path (Category Selection: {{ math_data.trees.decision_tree.category }})</h4>
+      {% for step in math_data.trees.decision_tree.decision_path %}
+        <div class="list-row"><span class="row-icon">{{ loop.index }}</span><span><b>{{ step.node }}</b><small>{{ step.condition }} → {{ step.branch }}</small></span></div>
+      {% endfor %}
+      {% if math_data.trees.ml_decision_path %}
+        <h4 style="margin-top:16px">Sklearn DecisionTreeClassifier Path</h4>
+        {% for node in math_data.trees.ml_decision_path %}
+          <div class="list-row"><span class="row-icon">#{{ node.node_id }}</span><span><b>{{ node.rule }}</b><small>{{ node.samples }} samples</small></span></div>
+        {% endfor %}
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<!-- 05 COUNTING -->
+<section class="panel tab-panel" id="tab-counting">
+  <div class="panel-heading">
+    <div><small>UNIT 05 · COUNTING &amp; COMBINATORICS</small><h3>Routine Combinations, Permutations, Pigeonhole &amp; Derangements</h3></div>
+  </div>
+  <div class="filter-bar">
+    <label style="font-size:11px;display:flex;align-items:center;gap:6px">Exercises per routine (k):
+      <input type="number" id="countKInput" min="1" max="10" value="{{ math_data.counting.effective_k or 3 }}" style="width:80px">
+    </label>
+    <label style="font-size:11px;display:flex;align-items:center;gap:6px">Weekly sessions:
+      <input type="number" id="countWeeklyInput" min="1" max="14" value="{{ math_data.counting.pigeonhole.sessions }}" style="width:80px">
+    </label>
+    <button type="button" id="recomputeCountingBtn" class="btn btn-green btn-small">Calculate</button>
+  </div>
+  <div class="metric-grid">
+    <article class="metric-card"><small>COMBINATIONS C(n, k)</small><b id="combOut">{{ math_data.counting.combinations_C_n_k }}</b><span id="combFormula">{{ math_data.counting.combination_formula }}</span></article>
+    <article class="metric-card"><small>PERMUTATIONS P(n, k)</small><b id="permOut">{{ math_data.counting.permutations_P_n_k }}</b><span id="permFormula">{{ math_data.counting.permutation_formula }}</span></article>
+    <article class="metric-card"><small>DERANGEMENTS !k</small><b id="derangeOut">{{ math_data.counting.derangements_D_k }}</b><span id="derangeNote">{{ math_data.counting.derangement_explanation }}</span></article>
+    <article class="metric-card"><small>PIGEONHOLE MIN</small><b id="pigeonOut">{{ math_data.counting.pigeonhole.minimum_repeated_group_sessions }}</b><span id="pigeonNote">{{ math_data.counting.pigeonhole.explanation }}</span></article>
+  </div>
+  <p class="muted"><b>Inclusion-Exclusion:</b> |Strength/Bodyweight ({{ math_data.counting.inclusion_exclusion.strength_or_bodyweight_count }}) ∪ Cardio/Mobility ({{ math_data.counting.inclusion_exclusion.cardio_or_mobility_count }})| = {{ math_data.counting.inclusion_exclusion.union_count }} eligible exercises.</p>
+  <p class="muted"><b>Sample Combinations:</b> <span id="sampleCombosOut">{{ math_data.counting.sample_combinations|join(' | ') }}</span></p>
+  {% if math_data.fitpath_math is defined %}
+  <div class="content-grid equal" style="margin-top:14px">
+    <div>
+      <h4>Recurrence &amp; Induction Proof (Progressive Overload)</h4>
+      <div class="list-row"><b>Claim</b><small>{{ math_data.fitpath_math.linear_proof.claim }}</small></div>
+      <div class="list-row"><b>Base Case</b><small>{{ math_data.fitpath_math.linear_proof.base.text }}</small></div>
+      <div class="list-row"><b>Adaptive Overload</b><small>{{ math_data.fitpath_math.overload.proof.claim }} (S(n)={{ math_data.fitpath_math.overload.steps }}, verified={{ math_data.fitpath_math.overload.proof.all_agree }})</small></div>
+    </div>
+    <div>
+      <h4>0/1 Knapsack DP (Optimal Session Selection)</h4>
+      <div class="list-row"><b>Time Capacity</b><small>{{ math_data.fitpath_math.knapsack.capacity }} min (session − 5 min routine)</small></div>
+      <div class="list-row"><b>Optimal Benefit</b><small>{{ math_data.fitpath_math.knapsack.best_value }} pts in {{ math_data.fitpath_math.knapsack.total_weight }} min</small></div>
+      <div class="list-row"><b>Chosen Moves</b><small>{{ math_data.fitpath_math.knapsack.chosen|join(', ') or 'None' }}</small></div>
+    </div>
+  </div>
+  {% endif %}
+</section>
+
+<!-- 06 MODULAR ARITHMETIC -->
+<section class="panel tab-panel" id="tab-modular">
+  <div class="panel-heading">
+    <div><small>UNIT 06 · MODULAR ARITHMETIC &amp; NUMBER THEORY</small><h3>Periodic Training Cycles, Euclid GCD, Inverse &amp; CRT</h3></div>
+  </div>
+  <div class="filter-bar">
+    <label style="font-size:11px;display:flex;align-items:center;gap:6px">Primary Cycle (m₁ days):
+      <input type="number" id="modP1Input" min="1" max="14" value="{{ math_data.modular.strength_period }}" style="width:80px">
+    </label>
+    <label style="font-size:11px;display:flex;align-items:center;gap:6px">Mobility Cycle (m₂ days):
+      <input type="number" id="modP2Input" min="1" max="14" value="{{ math_data.modular.mobility_period }}" style="width:80px">
+    </label>
+    <label style="font-size:11px;display:flex;align-items:center;gap:6px">Check Day Index:
+      <input type="number" id="modDayInput" min="1" max="90" value="{{ math_data.modular.day_number }}" style="width:80px">
+    </label>
+    <button type="button" id="recomputeModBtn" class="btn btn-green btn-small">Solve cycles</button>
+  </div>
+  <div class="content-grid equal">
+    <div id="modularSummaryBox">
+      <div class="list-row"><b>Euclidean GCD &amp; LCM</b><small>gcd = {{ math_data.modular.gcd }} · lcm = {{ math_data.modular.lcm }} days</small></div>
+      <div class="list-row"><b>Extended Euclid (Bézout)</b><small>{{ math_data.modular.extended_euclid.identity }}</small></div>
+      <div class="list-row"><b>Modular Inverse</b><small>{{ math_data.modular.modular_inverse.explanation }}</small></div>
+      <div class="list-row"><b>Chinese Remainder Theorem</b><small>{{ math_data.modular.crt.explanation }} (Next aligned days: {{ math_data.modular.crt.upcoming_days|join(', ') }})</small></div>
+    </div>
+    <div>
+      <h4>14-Day Recurring Schedule Preview</h4>
+      <table class="data-table" id="modScheduleTable">
+        <thead><tr><th>Day</th><th>Focus</th></tr></thead>
+        <tbody>
+          {% for row in math_data.modular.schedule_preview[:7] %}
+            <tr><td>Day {{ row.day }}</td><td>{{ row.focus }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- 07 LOGIC VALIDATION -->
+<section class="panel tab-panel" id="tab-validation">
+  <div class="panel-heading">
+    <div><small>UNIT 07 · CENTRAL LOGIC VALIDATION ENGINE</small><h3>Deterministic PASS / FAIL Rule Audit</h3></div>
+    <span class="status-pill {{ 'pass' if math_data.validation.is_valid else 'fail' }}">{{ 'ALL PASS' if math_data.validation.is_valid else 'FAILED' }}</span>
+  </div>
+  <table class="data-table">
+    <thead><tr><th>Constraint Rule</th><th>Status</th><th>Explanation</th></tr></thead>
+    <tbody>
+      {% for chk in math_data.validation.checks %}
+        <tr>
+          <td><b>{{ chk.rule }}</b></td>
+          <td><span class="status-pill {{ 'pass' if chk.status == 'PASS' else 'fail' }}">{{ chk.status }}</span></td>
+          <td>{{ chk.detail }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="fine-print">Validated at {{ math_data.validation.validation_timestamp }}. Deterministic software rules validate profile constraints only; they do not establish medical safety.</p>
+  {% if math_data.fitpath_math is defined %}
+  <details class="clean-collapse" style="margin-top:12px">
+    <summary>Propositional Logic Safety Rules (R1–R6) &amp; Truth Tables</summary>
+    {% for r in math_data.fitpath_math.safety_rules %}
+      <div class="list-row">
+        <b>{{ r.id }}: ({{ r.premises|join(' ∧ ') }}) → exclude</b>
+        <small>{{ r.why }} ({{ r.truth_table|length }} truth-table rows verified)</small>
+      </div>
+    {% endfor %}
+  </details>
+  {% endif %}
+</section>
+
+<details class="panel clean-collapse" style="margin-top:16px">
+  <summary>Developer Inspector: Raw JSON from /api/mathematics/demo</summary>
+  <pre id="mathResult" class="code-result">Click "Recompute live math API" above or adjust parameters in any unit to inspect live JSON outputs.</pre>
+</details>
+{% endblock %}
+
+{% block scripts %}
+<script>
+window.__GRAPH_DATA__ = {{ math_data.graph|tojson }};
+</script>
+<script src="{{ url_for('static', filename='js/math_engine.js') }}"></script>
+{% endblock %}

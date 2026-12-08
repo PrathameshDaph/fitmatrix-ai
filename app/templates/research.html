@@ -1,0 +1,189 @@
+{% extends 'base.html' %}
+{% block title %}FitGuard Research Lab — FITMATRIX AI{% endblock %}
+{% block crumb %}FitGuard Research Lab{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">EXPERIMENTAL MATHEMATICAL GUARANTEES</div>
+    <h1>FitGuard Research Lab</h1>
+    <p>Explore constrained workout optimization, UCB1 preference learning, and split-conformal calibration.</p>
+  </div>
+  <span class="tag">◈ Experimental Research</span>
+</div>
+
+<div class="math-tabs" role="tablist">
+  <button type="button" class="tab-btn active" data-rtab="constrained">A · Constrained Optimization</button>
+  <button type="button" class="tab-btn" data-rtab="bandit">B · UCB1 Multi-Armed Bandit</button>
+  <button type="button" class="tab-btn" data-rtab="conformal">C · Split-Conformal Prediction</button>
+</div>
+
+<!-- A. Constrained Recommendation -->
+<section class="panel tab-panel active" id="rtab-constrained">
+  <div class="panel-heading">
+    <div><small>PART A · CONSTRAINED OPTIMIZATION</small><h3>Optimal 0–1 exercise subset within time &amp; load limits</h3></div>
+    <span class="status-pill {{ 'pass' if constrained.constraints_satisfied else 'fail' }}">
+      {{ 'CONSTRAINTS SATISFIED' if constrained.constraints_satisfied else 'FAILED' }}
+    </span>
+  </div>
+  <form method="get" class="filter-bar">
+    <label style="font-size:11px;display:flex;align-items:center;gap:6px">Max Min:
+      <input type="number" name="max_minutes" min="5" max="180" value="{{ max_min }}" style="width:80px">
+    </label>
+    <label style="font-size:11px;display:flex;align-items:center;gap:6px">Max Load:
+      <input type="number" name="max_load" min="20" max="1500" value="{{ max_load|int }}" style="width:90px">
+    </label>
+    <input type="hidden" name="confidence" value="{{ confidence }}">
+    <button class="btn btn-green btn-small">Solve plan</button>
+  </form>
+
+  <div class="metric-grid" style="margin-bottom:12px">
+    <article class="metric-card"><small>ELIGIBLE POOL</small><b>{{ constrained.eligible_count }}</b><span>After equipment &amp; avoid filters</span></article>
+    <article class="metric-card"><small>OPTIMAL TIME</small><b>{{ constrained.total_duration_min }} <small>/ {{ constrained.constraints.max_duration_min }}m</small></b><span>Within time budget</span></article>
+    <article class="metric-card"><small>EST. LOAD</small><b>{{ constrained.total_estimated_load }} <small>/ {{ constrained.constraints.max_session_load|int }}</small></b><span>Duration × est. RPE</span></article>
+    <article class="metric-card"><small>MAX UTILITY</small><b>{{ constrained.objective_utility }}</b><span>Exact branch-and-bound</span></article>
+  </div>
+
+  <table class="data-table">
+    <thead><tr><th>Selected Exercise</th><th>Category</th><th>Duration</th><th>Est. Load</th><th>Utility</th><th>Equipment</th></tr></thead>
+    <tbody>
+      {% for item in constrained.selected %}
+        <tr>
+          <td><b>{{ item.name }}</b></td><td>{{ item.category }}</td><td>{{ item.duration_min }} min</td><td>{{ item.estimated_load }}</td><td>{{ item.utility }}</td><td>{{ item.equipment }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="muted">No subset fits within the current constraints.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<!-- B. UCB Multi-Armed Bandit -->
+<section class="panel tab-panel" id="rtab-bandit">
+  <div class="panel-heading">
+    <div><small>PART B · UCB1 MULTI-ARMED BANDIT</small><h3>Preference learning &amp; cumulative regret benchmark</h3></div>
+    <span class="tag">{{ bandit.total_rounds }} round(s) · Next: {{ bandit.next_recommended_arm }}</span>
+  </div>
+  <div class="content-grid equal">
+    <div>
+      <form method="post" class="filter-bar" style="align-items:center">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="bandit_feedback">
+        <select name="category">
+          {% for arm in ['Cardio','Strength','Mobility','Bodyweight'] %}
+            <option value="{{ arm }}" {{ 'selected' if arm == bandit.next_recommended_arm }}>{{ arm }}</option>
+          {% endfor %}
+        </select>
+        <select name="feedback">
+          <option value="completed_liked">Completed &amp; Liked (1.0)</option>
+          <option value="completed">Completed (0.8)</option>
+          <option value="neutral">Neutral (0.5)</option>
+          <option value="skipped">Skipped (0.1)</option>
+          <option value="too_hard">Too Hard (0.0)</option>
+        </select>
+        <button class="btn btn-green btn-small">Record</button>
+      </form>
+      <form method="post" style="margin-bottom:12px">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="bandit_reset">
+        <button class="btn btn-outline btn-small">Reset rounds</button>
+      </form>
+      <table class="data-table">
+        <thead><tr><th>Arm</th><th>Pulls</th><th>Mean μ̂</th><th>Bonus</th><th>UCB</th></tr></thead>
+        <tbody>
+          {% for a in bandit.arm_stats %}
+            <tr>
+              <td><b>{{ a.category }}</b></td><td>{{ a.pulls }}</td><td>{{ a.empirical_reward }}</td>
+              <td>{{ a.exploration_bonus if a.exploration_bonus is not none else '∞' }}</td>
+              <td>{{ a.ucb_score if a.ucb_score is not none else '∞' }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <p class="fine-print">{{ bandit.assumptions_note }}</p>
+    </div>
+    <div>
+      <canvas id="regretChart" height="200"></canvas>
+      <p class="fine-print">40-round synthetic benchmark: UCB1 regret ({{ bandit.simulation_benchmark.final_ucb_regret }}) vs random ({{ bandit.simulation_benchmark.final_random_regret }}).</p>
+    </div>
+  </div>
+</section>
+
+<!-- C. Split-Conformal Prediction -->
+<section class="panel tab-panel" id="rtab-conformal">
+  <div class="panel-heading">
+    <div><small>PART C · SPLIT-CONFORMAL PREDICTION</small><h3>Calibration intervals on held-out test split</h3></div>
+    <span class="status-pill ok">Empirical Coverage: {{ conformal.empirical_coverage_pct }}%</span>
+  </div>
+  <form method="get" class="filter-bar">
+    <input type="hidden" name="max_minutes" value="{{ max_min }}">
+    <input type="hidden" name="max_load" value="{{ max_load|int }}">
+    <label style="font-size:11px;display:flex;align-items:center;gap:6px">Confidence (1 - α):
+      <select name="confidence" style="width:120px">
+        {% for c in [0.80, 0.85, 0.90, 0.95] %}
+          <option value="{{ c }}" {{ 'selected' if (confidence - c)|abs < 0.01 }}>{{ (c*100)|int }}% (α={{ '%.2f'|format(1-c) }})</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button class="btn btn-gold btn-small">Recalibrate</button>
+  </form>
+
+  <div class="metric-grid">
+    <article class="metric-card"><small>PARTITIONS</small><b>{{ conformal.partition_sizes.train }}/{{ conformal.partition_sizes.calibration }}/{{ conformal.partition_sizes.test }}</b><span>Train / Cal / Test</span></article>
+    <article class="metric-card"><small>TARGET (1 - α)</small><b>{{ (conformal.confidence_level * 100)|int }}%</b><span>α = {{ conformal.alpha }}</span></article>
+    <article class="metric-card"><small>QUANTILE q̂</small><b>±{{ conformal.conformal_quantile_q }}</b><span>Rank {{ conformal.quantile_rank }}/{{ conformal.partition_sizes.calibration }}</span></article>
+    <article class="metric-card"><small>TEST COVERAGE</small><b>{{ conformal.empirical_coverage_pct }}%</b><span>On {{ conformal.partition_sizes.test }} test samples</span></article>
+  </div>
+
+  <table class="data-table">
+    <thead><tr><th>Duration</th><th>RPE</th><th>Pred ŷ</th><th>Interval [ŷ - q̂, ŷ + q̂]</th><th>Actual Y</th><th>Covered?</th></tr></thead>
+    <tbody>
+      {% for row in conformal.sample_test_intervals %}
+        <tr>
+          <td>{{ row.duration_min }}m</td><td>{{ row.rpe }}</td><td>{{ row.predicted_score }}</td>
+          <td>[{{ row.interval_low }}, {{ row.interval_high }}]</td><td>{{ row.actual_score }}</td>
+          <td><span class="status-pill {{ 'pass' if row.covered else 'fail' }}">{{ 'IN' if row.covered else 'OUT' }}</span></td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="fine-print">{{ conformal.exchangeability_note }}</p>
+</section>
+
+<div class="warn-note">
+  <b>Research Scope:</b> These modules demonstrate mathematical properties under explicit synthetic assumptions and do not guarantee clinical safety or injury prevention.
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.querySelectorAll('[data-rtab]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-rtab]').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    const target = document.getElementById('rtab-' + btn.dataset.rtab);
+    if (target) target.classList.add('active');
+  });
+});
+
+const sim = {{ bandit.simulation_benchmark|tojson }};
+const rCtx = document.getElementById('regretChart');
+if (rCtx) {
+  new Chart(rCtx, {
+    type: 'line',
+    data: {
+      labels: sim.ucb_cumulative_regret.map((_, i) => 'R' + (i + 1)),
+      datasets: [
+        { label: 'UCB1 Regret', data: sim.ucb_cumulative_regret, borderColor: '#17664e', backgroundColor: 'rgba(23,102,78,0.12)', fill: true, tension: 0.25 },
+        { label: 'Random Regret', data: sim.random_cumulative_regret, borderColor: '#c9a64d', borderDash: [5, 5], tension: 0.25 }
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { position: 'bottom', labels: { boxWidth: 8, font: { size: 10 } } } },
+      scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8 } }, y: { beginAtZero: true } }
+    }
+  });
+}
+</script>
+{% endblock %}

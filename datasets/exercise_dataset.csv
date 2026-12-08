@@ -1,0 +1,61 @@
+goal,experience,equipment,activity,duration,category
+strength,beginner,bodyweight,strength,20,Bodyweight
+strength,beginner,bodyweight,circuit,25,Bodyweight
+strength,beginner,none,push ups,20,Bodyweight
+strength,intermediate,bodyweight,strength,30,Bodyweight
+strength,beginner,dumbbell,strength,25,Strength
+strength,intermediate,dumbbell,strength,35,Strength
+strength,advanced,dumbbell,strength,45,Strength
+strength,beginner,band,resistance,25,Strength
+strength,intermediate,band,resistance,30,Strength
+strength,advanced,band,resistance,40,Strength
+strength,intermediate,barbell,strength,40,Strength
+strength,advanced,barbell,strength,45,Strength
+strength,beginner,mat,strength,20,Bodyweight
+strength,intermediate,mat,strength,30,Bodyweight
+cardio,beginner,none,walking,25,Cardio
+cardio,beginner,none,walking,30,Cardio
+cardio,intermediate,none,running,35,Cardio
+cardio,advanced,none,running,45,Cardio
+cardio,beginner,bodyweight,circuit,20,Cardio
+cardio,intermediate,bodyweight,running,30,Cardio
+cardio,advanced,bodyweight,running,40,Cardio
+cardio,beginner,mat,low impact,20,Cardio
+cardio,intermediate,dumbbell,circuit,30,Cardio
+endurance,beginner,none,walking,25,Cardio
+endurance,intermediate,none,cycling,40,Cardio
+endurance,advanced,none,running,45,Cardio
+endurance,beginner,mat,low impact,20,Cardio
+endurance,beginner,bodyweight,walking,25,Cardio
+endurance,intermediate,bodyweight,cycling,35,Cardio
+endurance,advanced,bodyweight,running,45,Cardio
+endurance,intermediate,band,circuit,30,Cardio
+mobility,beginner,mat,stretching,15,Mobility
+mobility,intermediate,mat,yoga,25,Mobility
+mobility,advanced,mat,yoga,35,Mobility
+mobility,beginner,none,stretching,15,Mobility
+mobility,intermediate,none,stretching,20,Mobility
+mobility,beginner,bodyweight,mobility,20,Mobility
+mobility,intermediate,bodyweight,mobility,25,Mobility
+mobility,advanced,bodyweight,yoga,30,Mobility
+flexibility,beginner,none,stretching,15,Mobility
+flexibility,intermediate,mat,yoga,30,Mobility
+flexibility,advanced,mat,yoga,40,Mobility
+flexibility,beginner,mat,stretching,20,Mobility
+flexibility,beginner,bodyweight,stretching,15,Mobility
+flexibility,intermediate,bodyweight,yoga,25,Mobility
+general fitness,beginner,bodyweight,circuit,25,Bodyweight
+general fitness,beginner,bodyweight,mixed,30,Bodyweight
+general fitness,intermediate,bodyweight,circuit,30,Bodyweight
+general fitness,advanced,bodyweight,circuit,40,Bodyweight
+general fitness,beginner,none,walking,20,Cardio
+general fitness,intermediate,none,walking,30,Cardio
+general fitness,beginner,mat,mobility,20,Mobility
+general fitness,intermediate,mat,mobility,25,Mobility
+general fitness,intermediate,dumbbell,circuit,35,Strength
+general fitness,advanced,dumbbell,circuit,40,Strength
+general fitness,beginner,band,resistance,25,Strength
+general fitness,intermediate,band,resistance,30,Strength
+general fitness,advanced,barbell,strength,45,Strength
+general fitness,beginner,bodyweight,active,30,Bodyweight
+general fitness,intermediate,dumbbell,active,35,Strength

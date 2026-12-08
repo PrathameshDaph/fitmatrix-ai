@@ -1,0 +1,308 @@
+{% extends 'base.html' %}
+{% block title %}Workouts — FITMATRIX AI{% endblock %}
+{% block crumb %}Workouts{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">MOVE AT YOUR OWN PACE</div>
+    <h1>Workouts</h1>
+    <p>Build a constraint-checked workout plan, run it live, or browse the exercise library.</p>
+  </div>
+  <form method="post" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="generate">
+    <select name="focus_category" class="compact-input" style="width:135px">
+      <option value="">Auto focus</option>
+      {% for c in ['Cardio','Strength','Mobility','Bodyweight'] %}
+        <option value="{{ c }}">{{ c }}</option>
+      {% endfor %}
+    </select>
+    <input type="number" name="max_minutes" min="5" max="180" value="{{ current_user.workout_minutes or 30 }}" class="compact-input" style="width:82px" title="Max workout duration (min)">
+    <button class="btn btn-gold">✳ Build my session</button>
+  </form>
+</div>
+
+{% if plan_details %}
+  {% set pd = plan_details[0] %}
+  {% set plan = pd.plan %}
+  <section class="panel" style="margin-bottom:16px">
+    <div class="panel-heading">
+      <div><small>ACTIVE WORKOUT RUNNER</small><h3>{{ plan.title }}</h3></div>
+      <span class="tag">{{ plan.planned_minutes }} min · {{ plan.goal|title }}</span>
+    </div>
+
+    <div class="runner-card" data-plan-id="{{ plan.id }}" data-status="{{ plan.status }}" data-elapsed="{{ plan.elapsed_seconds or 0 }}">
+      <div class="runner-head">
+        <div style="display:flex;align-items:center;gap:10px">
+          <span class="status-pill {{ plan.status }}" data-role="status-badge">{{ plan.status.replace('_', ' ') }}</span>
+          <span class="muted">Timer: <b data-role="timer">00:00</b></span>
+        </div>
+        <strong data-role="pct">{{ plan.progress_pct }}%</strong>
+      </div>
+
+      <div class="progress-track large">
+        <i data-role="progress-bar" style="width:{{ plan.progress_pct }}%"></i>
+      </div>
+
+      <div class="runner-controls">
+        <button type="button" class="btn btn-green btn-small" data-plan-action="start">▶ Start workout</button>
+        <button type="button" class="btn btn-outline btn-small" data-plan-action="pause">⏸ Pause</button>
+        <button type="button" class="btn btn-outline btn-small" data-plan-action="resume">⏯ Resume</button>
+        <button type="button" class="btn btn-gold btn-small" data-plan-action="finish">✓ Finish &amp; save</button>
+        <button type="button" class="btn btn-outline btn-small" data-plan-action="reset">↻ Reset</button>
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:11px;margin-left:auto">
+          RPE:
+          <input type="number" min="1" max="10" value="5" data-role="rpe-input" class="compact-input" style="width:56px;padding:5px 7px">
+        </label>
+      </div>
+
+      <div class="runner-controls" style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)">
+        <span class="muted" style="font-size:11px">Guided Rest Timer (<b data-role="rest-clock">00:00</b>):</span>
+        <button type="button" class="btn btn-outline btn-small" data-rest-seconds="{{ 60 if (current_user.experience or 'beginner') == 'beginner' else 90 }}">⏱ Start {{ 60 if (current_user.experience or 'beginner') == 'beginner' else 90 }}s rest</button>
+        <button type="button" class="btn btn-outline btn-small" data-rest-skip="1">Skip rest</button>
+      </div>
+
+      {% for ex in pd.exercises %}
+        {% set is_done = ex.id in pd.completed_set %}
+        {% set is_skip = ex.id in pd.skipped_set %}
+        <div class="runner-step {% if is_done %}is-done{% elif is_skip %}is-skipped{% elif loop.index0 == plan.current_index and plan.status == 'in_progress' %}is-active{% endif %}" data-ex-id="{{ ex.id }}">
+          <div>
+            <b>{{ loop.index }}. {{ ex.name }}</b>
+            <small class="muted" style="display:block">{{ ex.default_sets }}×{{ ex.default_reps }} · Rest {{ ex.rest_seconds }}s · {{ ex.duration_min }} min · {{ ex.equipment }}</small>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button type="button" class="btn btn-green btn-small" data-ex-action="complete_exercise" data-ex-id="{{ ex.id }}">✓ Complete</button>
+            <button type="button" class="btn btn-outline btn-small" data-ex-action="skip_exercise" data-ex-id="{{ ex.id }}">↷ Skip</button>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+
+    {% if plan_details|length > 1 %}
+      <details class="clean-collapse">
+        <summary>Previous workout plans ({{ plan_details|length - 1 }})</summary>
+        {% for old_pd in plan_details[1:] %}
+          {% set op = old_pd.plan %}
+          <div class="list-row">
+            <span><b>{{ op.title }}</b><small>{{ op.created_at.strftime('%b %d') }} · {{ op.planned_minutes }} min · {{ op.status.replace('_', ' ') }}</small></span>
+            <strong>{{ op.progress_pct }}%</strong>
+          </div>
+        {% endfor %}
+      </details>
+    {% endif %}
+  </section>
+{% endif %}
+
+{% if weekly_plan and weekly_data %}
+<section class="panel" style="margin-bottom:16px">
+  <div class="panel-heading">
+    <div>
+      <small>WEEKLY DISCRETE-MATH PLAN · {{ weekly_data.style|upper }} · WEEK {{ weekly_plan.week_start }}</small>
+      <h3>{{ weekly_plan.title }}</h3>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <span class="tag">Overload S(n) = {{ overload_state.steps }} · {{ weekly_data.days_used }} days</span>
+      <form method="post" action="{{ url_for('main.weekly_reschedule', plan_id=weekly_plan.id) }}" style="margin:0">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-outline btn-small" title="Re-colour missed sessions onto remaining days">↻ Reschedule missed days</button>
+      </form>
+      <form method="post" action="{{ url_for('main.weekly_generate') }}" style="margin:0">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-gold btn-small">⟳ Regenerate week</button>
+      </form>
+    </div>
+  </div>
+
+  <p class="muted" style="margin-top:0">
+    Built by Set Theory + Logic safety rules + Graph Colouring ({{ weekly_data.clashes.same_day }} same-day clashes) + 0/1 Knapsack DP (reserving 5 min for safety-filtered warm-up &amp; cool-down).
+    {% if weekly_data.weekly_plan_combinations %}Possible weekly combinations: <b>{{ weekly_data.weekly_plan_combinations }}</b>.{% endif %}
+  </p>
+
+  <details class="clean-collapse" style="margin-bottom:14px">
+    <summary>Daily Warm-up (3 min) &amp; Cool-down (2 min) — safety-filtered for your profile</summary>
+    <div class="content-grid equal">
+      <div>
+        <h4>Warm-up</h4>
+        {% for m in weekly_data.routines.warmup %}
+          <div class="list-row"><b>{{ m.name }}</b><small>{{ m.seconds }}s · {{ m.how_to }}</small></div>
+        {% endfor %}
+      </div>
+      <div>
+        <h4>Cool-down</h4>
+        {% for m in weekly_data.routines.cooldown %}
+          <div class="list-row"><b>{{ m.name }}</b><small>{{ m.seconds }}s · {{ m.how_to }}</small></div>
+        {% endfor %}
+      </div>
+    </div>
+  </details>
+
+  <div class="weekly-days-grid">
+    {% for day in weekly_data.days %}
+      <article class="weekly-day-card">
+        <div class="panel-heading" style="margin-bottom:8px">
+          <div>
+            <small>{{ day.weekday_name|upper }} · {{ day.groups|join(', ')|title }}</small>
+            <h4>Session {{ day.slot + 1 }} ({{ day.total_min + 5 }} min total)</h4>
+          </div>
+          <span class="status-pill {{ 'pass' if day.all_done else 'planned' }}">{{ 'Done' if day.all_done else (day['items']|length ~ ' moves') }}</span>
+        </div>
+
+        {% for it in day['items'] %}
+          <div class="runner-step {% if it.done %}is-done{% endif %}" style="flex-direction:column;align-items:stretch;gap:6px">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+              <div>
+                <b>{{ it.name }}</b>
+                <small class="muted" style="display:block">
+                  {{ it.target_text }} · {{ it.duration_min }} min · {{ it.muscle_group }}
+                  {% if it.suggested_weight is not none %} · Suggested: <b>{{ it.suggested_weight }} {{ weekly_data.units }}</b>{% endif %}
+                </small>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <form method="post" action="{{ url_for('main.weekly_toggle', plan_id=weekly_plan.id) }}" style="margin:0">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="day_slot" value="{{ day.slot }}">
+                  <input type="hidden" name="exercise_id" value="{{ it.exercise_id }}">
+                  <button class="btn {{ 'btn-outline' if it.done else 'btn-green' }} btn-small">{{ 'Undo' if it.done else '✓ Done' }}</button>
+                </form>
+                {% if not it.done %}
+                <form method="post" action="{{ url_for('main.weekly_swap', plan_id=weekly_plan.id) }}" style="margin:0">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="day_slot" value="{{ day.slot }}">
+                  <input type="hidden" name="exercise_id" value="{{ it.exercise_id }}">
+                  <button class="btn btn-outline btn-small" title="Swap within same equivalence class">⇄ Swap</button>
+                </form>
+                {% endif %}
+              </div>
+            </div>
+
+            <form method="post" action="{{ url_for('main.weekly_log_result', plan_id=weekly_plan.id) }}" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:11px">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="day_slot" value="{{ day.slot }}">
+              <input type="hidden" name="exercise_id" value="{{ it.exercise_id }}">
+              {% if it.is_weighted %}
+                <input type="text" name="weight_value" value="{{ it.weight_display if it.weight_display is defined else (it.suggested_weight if it.suggested_weight is not none else '') }}" placeholder="{{ weekly_data.units }}" class="compact-input" style="width:68px;padding:4px 6px" title="Weight ({{ weekly_data.units }})">
+              {% endif %}
+              <input type="number" name="amount_done" min="1" max="1000" value="{{ it.amount_done if it.amount_done is defined else '' }}" placeholder="{{ it.unit }}" class="compact-input" style="width:74px;padding:4px 6px" title="Actual {{ it.unit }}">
+              <button class="btn btn-outline btn-small">Save result</button>
+            </form>
+          </div>
+        {% endfor %}
+
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line);flex-wrap:wrap">
+          <small class="muted">How did this session feel?</small>
+          <div style="display:flex;gap:4px">
+            {% for f_val, f_lbl in [('easy','Too easy'),('right','Just right'),('hard','Too hard')] %}
+              <form method="post" action="{{ url_for('main.weekly_feedback', plan_id=weekly_plan.id) }}" style="margin:0">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="day_slot" value="{{ day.slot }}">
+                <input type="hidden" name="feeling" value="{{ f_val }}">
+                <button class="btn {{ 'btn-gold' if day.feeling == f_val else 'btn-outline' }} btn-small">{{ f_lbl }}</button>
+              </form>
+            {% endfor %}
+          </div>
+        </div>
+      </article>
+    {% else %}
+      <div class="empty-inline"><b>No matching exercises for this style/equipment</b><p>Adjust your profile equipment or limitations.</p></div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<div class="content-grid">
+  <section class="panel wide-panel">
+    <div class="panel-heading">
+      <div><small>EXERCISE LIBRARY</small><h3>Browse exercises ({{ exercises|length }})</h3></div>
+    </div>
+    <form class="filter-bar">
+      <input name="q" placeholder="Search exercises" value="{{ request.args.get('q','') }}">
+      <select name="category">
+        <option value="">All categories</option>
+        {% for c in ['Cardio','Strength','Mobility','Bodyweight'] %}
+          <option {{ 'selected' if request.args.get('category')==c }}>{{ c }}</option>
+        {% endfor %}
+      </select>
+      <select name="difficulty">
+        <option value="">All levels</option>
+        {% for c in ['beginner','intermediate','advanced'] %}
+          <option {{ 'selected' if request.args.get('difficulty')==c }}>{{ c }}</option>
+        {% endfor %}
+      </select>
+      <button class="btn btn-green btn-small">Filter</button>
+    </form>
+
+    <div class="exercise-grid">
+      {% for ex in exercises %}
+      <article class="exercise-card">
+        <div class="exercise-art art-{{ loop.index%4 }}">
+          <span>{{ {'Cardio':'↗','Mobility':'〰','Strength':'⬡','Bodyweight':'◉'}.get(ex.category,'✳') }}</span>
+          <small>{{ ex.category|upper }}</small>
+        </div>
+        <div class="exercise-body">
+          <div class="exercise-meta">
+            <span>{{ ex.difficulty }}</span>
+            <span>{{ ex.duration_min }} min · {{ ex.default_sets or 3 }}×{{ ex.default_reps or '10-12' }}</span>
+          </div>
+          <h3>{{ ex.name }}</h3>
+          <p>{{ ex.muscle_group }} · {{ ex.equipment }}</p>
+          <details>
+            <summary>Instructions &amp; safety</summary>
+            <p>{{ ex.instructions }} {{ ex.safety_notes }}</p>
+          </details>
+          <div class="exercise-actions">
+            <form method="post" action="{{ url_for('main.workout_log') }}" style="display:flex;gap:5px;align-items:center">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="exercise_name" value="{{ ex.name }}">
+              <input type="hidden" name="duration" value="{{ ex.duration_min }}">
+              <input type="hidden" name="sets" value="{{ ex.default_sets or 3 }}">
+              <input type="hidden" name="category" value="{{ ex.category }}">
+              <input type="hidden" name="rpe" value="5">
+              <button class="btn btn-green btn-small">Log session</button>
+            </form>
+            <form method="post" action="{{ url_for('main.favorite', exercise_id=ex.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="icon-button {{ 'active-fav' if ex.id in favorite_ids else '' }}" title="Toggle favorite">
+                {{ '♥' if ex.id in favorite_ids else '♡' }}
+              </button>
+            </form>
+          </div>
+        </div>
+      </article>
+      {% else %}
+      <div class="empty-inline">No matching exercises. Try another filter.</div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <aside class="panel">
+    <div class="panel-heading"><div><small>QUICK LOG</small><h3>Log custom workout</h3></div></div>
+    <form method="post" action="{{ url_for('main.workout_log') }}" class="form-stack" style="margin-bottom:20px">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Exercise / Activity <input name="exercise_name" required placeholder="e.g. Evening brisk walk"></label>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <label>Duration (min) <input type="number" name="duration" min="1" max="600" value="25" required></label>
+        <label>RPE (1–10) <input type="number" name="rpe" min="1" max="10" value="5" required></label>
+      </div>
+      <button class="btn btn-green">Save log ↗</button>
+    </form>
+
+    <div class="panel-heading"><div><small>RECENT SESSIONS</small><h3>Workout history</h3></div></div>
+    {% for log in logs[:8] %}
+      <div class="list-row">
+        <span class="row-icon">↗</span>
+        <span>
+          <b>{{ log.exercise_name }}</b>
+          <small>{{ log.completed_at.strftime('%b %d') }} · RPE {{ log.rpe or 5 }}</small>
+        </span>
+        <strong>{{ log.duration_min }}m</strong>
+      </div>
+    {% else %}
+      <div class="empty-inline"><b>Your history starts here</b><p>Log a session to begin.</p></div>
+    {% endfor %}
+  </aside>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/workout.js') }}"></script>
+{% endblock %}

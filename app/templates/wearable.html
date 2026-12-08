@@ -1,0 +1,91 @@
+{% extends 'base.html' %}
+{% block title %}Wearables — FITMATRIX AI{% endblock %}
+{% block crumb %}Wearable Devices{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">MANUAL ENTRY, CSV IMPORT &amp; ADAPTER INTERFACES</div>
+    <h1>Activity &amp; Wearable Data</h1>
+    <p>Enter heart rate, HRV, sleep, steps, duration, and calories manually or via CSV import. No external device is claimed connected without live OAuth tokens.</p>
+  </div>
+  <span class="tag"><i class="live-dot"></i>
+    {% if last_sync %}Last import/entry: {{ last_sync.strftime('%b %d, %Y · %I:%M %p') }} UTC{% else %}No live device connected{% endif %}
+  </span>
+</div>
+
+<div class="content-grid">
+  <section class="panel">
+    <div class="panel-heading"><div><small>MANUAL ACTIVITY ENTRY</small><h3>Record daily biometric &amp; activity metrics</h3></div></div>
+    <form method="post" class="form-stack compact-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="manual">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <label>Steps<input type="number" name="steps" min="0" max="150000" required placeholder="e.g. 6400"></label>
+        <label>Active minutes<input type="number" name="active_minutes" min="0" max="1440" required placeholder="e.g. 35"></label>
+        <label>Heart rate (bpm, opt.)<input type="number" name="heart_rate" min="30" max="240" placeholder="72"></label>
+        <label>HRV (ms, opt.)<input type="number" step="0.1" name="hrv_ms" min="5" max="300" placeholder="48.5"></label>
+        <label>Sleep duration (hrs, opt.)<input type="number" step="0.1" name="sleep_hours" min="0" max="24" placeholder="7.5"></label>
+        {% if is_adult %}
+          <label>Calories burned (opt.)<input type="number" step="1" name="calories_burned" min="0" max="15000" placeholder="320"></label>
+        {% endif %}
+      </div>
+      <button class="btn btn-green">Save manual record ↗</button>
+    </form>
+
+    <div class="panel-heading" style="margin-top:24px"><div><small>CSV IMPORT</small><h3>Import wearable export CSV</h3></div></div>
+    <form method="post" enctype="multipart/form-data" class="form-stack compact-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="csv_import">
+      <label>Source Format / Provider
+        <select name="provider">
+          <option value="fitbit">Fitbit Export CSV</option>
+          <option value="google_fit">Google Fit Export CSV</option>
+          <option value="apple_health">Apple Health Export CSV</option>
+          <option value="generic_csv">Generic CSV</option>
+        </select>
+      </label>
+      <label>CSV File <small>Columns: date, steps, active_minutes, heart_rate, hrv_ms, sleep_hours, calories_burned</small>
+        <input type="file" name="csv_file" accept=".csv,text/csv" required>
+      </label>
+      <button class="btn btn-gold">Import CSV records ↗</button>
+    </form>
+  </section>
+
+  <aside class="panel adapter-panel">
+    <span class="feature-icon">⌁</span>
+    <div class="eyebrow">FUTURE ADAPTER INTERFACES</div>
+    <h3>Fitbit, Google Fit &amp; Apple Health</h3>
+    <p>Clean Python adapter interfaces are defined in <code>wearable_service.py</code>. Because this local build has no user OAuth tokens or mobile SDK bridge, all live connectors explicitly report disconnected rather than simulating fake live sync.</p>
+    {% for ad in adapters %}
+      <div class="adapter-status">
+        <span class="status-pip"></span> <b>{{ ad.display_name }}</b> · {{ ad.status }}
+      </div>
+    {% endfor %}
+  </aside>
+</div>
+
+<section class="panel section-gap">
+  <div class="panel-heading"><div><small>YOUR WEARABLE &amp; ACTIVITY LOG</small><h3>Recorded entries ({{ activities|length }})</h3></div></div>
+  {% if activities %}
+  <table class="data-table">
+    <thead><tr><th>Recorded At</th><th>Source</th><th>Steps</th><th>Active Min</th><th>HR</th><th>HRV</th><th>Sleep</th>{% if is_adult %}<th>Est. kcal</th>{% endif %}</tr></thead>
+    <tbody>
+      {% for a in activities %}
+        <tr>
+          <td>{{ a.recorded_at.strftime('%b %d, %Y · %I:%M %p') }}</td>
+          <td><span class="chip muted-chip">{{ a.source_label or 'manual' }}</span></td>
+          <td>{{ a.steps }}</td>
+          <td>{{ a.active_minutes }} min</td>
+          <td>{{ a.heart_rate ~ ' bpm' if a.heart_rate else '—' }}</td>
+          <td>{{ a.hrv_ms ~ ' ms' if a.hrv_ms else '—' }}</td>
+          <td>{{ (a.sleep_minutes / 60)|round(1) ~ ' h' if a.sleep_minutes is not none else '—' }}</td>
+          {% if is_adult %}<td>{{ a.estimated_kcal|round(0)|int if a.estimated_kcal is not none else '—' }}</td>{% endif %}
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <div class="empty-inline"><span>⌁</span><b>No wearable or manual activity entries yet</b><p>Enter metrics manually or import a CSV above.</p></div>
+  {% endif %}
+</section>
+{% endblock %}
